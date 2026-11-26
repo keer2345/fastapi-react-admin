@@ -7,6 +7,14 @@ pnpm web:dev
 ```
 ## Git
 
+推送本地分支
+```shell
+git switch keer
+git push -u origin keer
+git branch -vv
+git push
+```
+
 同步上游分支
 ```shell
 # 1. 将上有项目的Git地址替换为实际 URL
