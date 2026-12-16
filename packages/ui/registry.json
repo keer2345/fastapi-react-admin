@@ -116,7 +116,8 @@
       "registryDependencies": [
         "button",
         "i18n",
-        "utils"
+        "utils",
+        "wall-clock"
       ],
       "files": [
         {
@@ -291,6 +292,10 @@
           "type": "registry:ui"
         },
         {
+          "path": "src/components/data-grid/focus.ts",
+          "type": "registry:ui"
+        },
+        {
           "path": "src/components/data-grid/index.tsx",
           "type": "registry:ui"
         },
@@ -355,7 +360,8 @@
         "popover",
         "separator",
         "time-picker",
-        "utils"
+        "utils",
+        "wall-clock"
       ],
       "files": [
         {
@@ -542,6 +548,10 @@
       ],
       "files": [
         {
+          "path": "src/components/multi-select-state.ts",
+          "type": "registry:ui"
+        },
+        {
           "path": "src/components/multi-select.tsx",
           "type": "registry:ui"
         }
@@ -579,6 +589,10 @@
         "utils"
       ],
       "files": [
+        {
+          "path": "src/components/picker-field-state.ts",
+          "type": "registry:ui"
+        },
         {
           "path": "src/components/picker-field.tsx",
           "type": "registry:ui"
@@ -922,7 +936,8 @@
         "button",
         "i18n",
         "picker-field",
-        "utils"
+        "utils",
+        "wall-clock"
       ],
       "files": [
         {
@@ -1073,6 +1088,16 @@
       "files": [
         {
           "path": "src/lib/i18n.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "wall-clock",
+      "type": "registry:lib",
+      "files": [
+        {
+          "path": "src/lib/wall-clock.ts",
           "type": "registry:lib"
         }
       ]

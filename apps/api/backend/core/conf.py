@@ -8,6 +8,7 @@ from functools import cache
 from pathlib import Path
 from re import Pattern
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
@@ -137,6 +138,10 @@ class Settings(BaseSettings):
         f'{FASTAPI_API_V1_PATH}/auth/mfa/verify',
         f'{FASTAPI_API_V1_PATH}/auth/mfa/setup',
         f'{FASTAPI_API_V1_PATH}/auth/mfa/enroll',
+        # 通行密钥登录的三个匿名接口：登录页问「开没开」、取挑战、交断言。同手机登录，精确匹配
+        f'{FASTAPI_API_V1_PATH}/auth/passkey/enabled',
+        f'{FASTAPI_API_V1_PATH}/auth/passkey/options',
+        f'{FASTAPI_API_V1_PATH}/auth/passkey/login',
         # 登录页的公告（#190，通知公告插件）：本来就不需要登录，放进来是为了浏览器里留着一个**过期**的 token 时
         # 登录页照样拉得到 —— 不放的话带着坏 token 的请求先被 JWT 中间件 401，公告区一直显示「加载失败」
         f'{FASTAPI_API_V1_PATH}/sys/notices/public',
@@ -188,6 +193,17 @@ class Settings(BaseSettings):
     MFA_CHALLENGE_ATTEMPTS: int = 5
     # 扫了码还没确认的那把密钥在 Redis 里放多久
     MFA_SETUP_SECONDS: int = 60 * 10
+
+    # 通行密钥（Passkey / WebAuthn）登录。两项都配上才启用，空 = 不启用（登录页不出按钮、接口回「未启用」）。
+    # 🔴 不从请求头推断：凭据绑在 RP ID 上，按 Host 推的话换个域名访问就是另一个站，钓鱼代理也能改 Host。
+    # 🔴 RP ID 不能是 IP（浏览器直接拒：SecurityError: This is an invalid domain）—— 本地开发要从 localhost 打开页面，
+    # 不能用 127.0.0.1，见 app/admin 分册「通行密钥」一节
+    PASSKEY_RP_ID: str = ''  # 站点域名，不带协议和端口：example.com · 本地开发 localhost
+    PASSKEY_ORIGINS: list[str] = []  # 页面来源，带协议和端口：["https://example.com"] · ["http://localhost:8888"]
+    PASSKEY_RP_NAME: str = ''  # 认证器上显示的站点名；空 = FASTAPI_TITLE
+    PASSKEY_REDIS_PREFIX: str = 'fba:passkey'
+    PASSKEY_CHALLENGE_SECONDS: int = 60 * 5  # 一次注册 / 登录的挑战有效期
+    PASSKEY_MAX_PER_USER: int = 10
 
     # JWT
     JWT_USER_REDIS_PREFIX: str = 'fba:user'
@@ -312,6 +328,8 @@ class Settings(BaseSettings):
     TRUSTED_PROXIES: list[str] = []
 
     # 时间配置
+    # ⚠️ MySQL 上有数据之后别改：DATETIME 不存偏移，读回来按这个值解释，改了所有历史时间整体平移（database 分册）。
+    # PostgreSQL / SQL Server 存的是带偏移的时刻，改了只影响以后的 cron 和「今天」怎么算
     DATETIME_TIMEZONE: str = 'Asia/Shanghai'
     DATETIME_FORMAT: str = '%Y-%m-%d %H:%M:%S'
 
@@ -565,6 +583,19 @@ class Settings(BaseSettings):
     GRAFANA_CELERY_OTEL_SERVICE_NAME: str = 'fba_celery_worker'
     GRAFANA_METRICS_PATH: str = '/metrics'
     GRAFANA_PROMETHEUS_EXEMPLAR_TRACE_ID_KEY: str = 'TraceID'
+
+    # 模型网关（#511）：业务里「调一次模型」的功能用这一份，如审批的预审 / 填单 / 设计器生成。
+    # OpenAI 兼容接口，`LLM_BASE_URL` 必须带 /v1（如 https://api.deepseek.com/v1）。可以直接指向 agent 中枢的模型网关，
+    # 这样密钥、计费、换模型都在中枢那边管。三项任一为空 = 没配置：用到的功能当场报明确的错，不会静默隐藏入口
+    LLM_BASE_URL: str = ''
+    LLM_API_KEY: str = ''
+    LLM_MODEL: str = ''
+    LLM_TIMEOUT: int = 120  # 单次请求超时（秒）
+    # 内网网关自签证书时关掉；代理走不走看部署位置，配错的表现都是纯超时（见 common/llm/client.py 模块注释）
+    LLM_VERIFY_SSL: bool = True
+    LLM_USE_PROXY: bool = False
+    # 还没吐出内容之前的失败重试次数；超时也重试，最坏要等 (N+1) × LLM_TIMEOUT
+    LLM_MAX_RETRIES: int = 1
 
     ##################################################
     # [ App ] task
@@ -939,6 +970,26 @@ def _check_import_default_password(s: Settings) -> str | None:
     return None
 
 
+def _check_passkey(s: Settings) -> str | None:
+    """通行密钥：RP ID 和来源都配了才启用。prod 下来源必须是 https、主机必须是 RP ID 本身或它的子域"""
+    rp_id = (getattr(s, 'PASSKEY_RP_ID', '') or '').strip().lower()
+    origins = list(getattr(s, 'PASSKEY_ORIGINS', []) or [])
+    if not rp_id and not origins:
+        return None
+    if not rp_id or not origins:
+        return 'PASSKEY_RP_ID 和 PASSKEY_ORIGINS 要一起配（只配一个等于没启用，登录页也不会出按钮）'
+    if rp_id.replace('.', '').isdigit() or ':' in rp_id or rp_id == 'localhost':
+        return f'PASSKEY_RP_ID={rp_id!r} 在 prod 必须是正式域名（不能是 IP / localhost / 带端口）'
+    for origin in origins:
+        parsed = urlparse(origin)
+        host = (parsed.hostname or '').lower()
+        if parsed.scheme != 'https':
+            return f'PASSKEY_ORIGINS 里的 {origin!r} 在 prod 必须是 https'
+        if host != rp_id and not host.endswith(f'.{rp_id}'):
+            return f'PASSKEY_ORIGINS 里的 {origin!r} 不属于 PASSKEY_RP_ID={rp_id!r}（主机得是它本身或它的子域）'
+    return None
+
+
 def _check_webhook_private_network(s: Settings) -> str | None:
     """打开它 = Webhook 投递能打到回环 / 内网地址（SSRF），而端点 URL 是有权限的管理员随手填的（#167）"""
     if getattr(s, 'OPEN_WEBHOOK_ALLOW_PRIVATE_NETWORK', False):
@@ -964,6 +1015,12 @@ def _warn_insecure_production_cookies(s: Settings) -> None:
             '确保 refresh / OAuth2 cookie 始终带 Secure；自动模式依赖可信代理正确转发 X-Forwarded-Proto。'
             '仅明文 HTTP 部署保留自动模式或显式设为 false。'
         )
+
+
+#: prod 下密码最短长度的下限。🔴 不只启动检查用：运行时每次校验密码都会先从参数配置表读一遍
+#: （`load_user_security_config`），种子里是 6、参数配置页还能写成 1 —— 只看 `.env` 的启动检查保证不了什么（#471）。
+#: 读取侧和写入侧都按它兜底，见 `utils/dynamic_config.py`
+PROD_PASSWORD_MIN_LENGTH = 8
 
 
 def check_production_settings(s: Settings) -> None:
@@ -1017,8 +1074,8 @@ def check_production_settings(s: Settings) -> None:
     # 启动检查只看 `.env` 的话拦了也是假象。开不开由部署方决定；登录爆破由下面的限流和账号 / IP 锁定兜着
     if not s.REQUEST_LIMITER_ENABLED:
         problems.append('REQUEST_LIMITER_ENABLED 在 prod 必须为 true —— 它是登录爆破的唯一一道闸')
-    if s.USER_PASSWORD_MIN_LENGTH < 8:
-        problems.append(f'USER_PASSWORD_MIN_LENGTH={s.USER_PASSWORD_MIN_LENGTH}，prod 最低 8')
+    if s.USER_PASSWORD_MIN_LENGTH < PROD_PASSWORD_MIN_LENGTH:
+        problems.append(f'USER_PASSWORD_MIN_LENGTH={s.USER_PASSWORD_MIN_LENGTH}，prod 最低 {PROD_PASSWORD_MIN_LENGTH}')
     bad_origins = [o for o in s.CORS_ALLOWED_ORIGINS if o == '*' or 'localhost' in o or '127.0.0.1' in o]
     if bad_origins:
         problems.append(f'CORS_ALLOWED_ORIGINS 含本地 / 通配来源：{bad_origins}')
@@ -1031,6 +1088,7 @@ def check_production_settings(s: Settings) -> None:
         _check_import_default_password(s),
         _check_webhook_private_network(s),
         _check_bot_url_prefixes(s),
+        _check_passkey(s),
     ))
 
     found = [p for p in problems if p]

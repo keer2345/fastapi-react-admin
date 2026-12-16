@@ -252,3 +252,54 @@ worker 里异常冲出 `deliver_pending`，同一批里排在后面的**别的�
 `a..b.com` / 64 字符标签 `getaddrinfo` 抛 `UnicodeEncodeError`；`:99999` 读 `port` 抛 `ValueError`）。
 `tests/test_webhooks.py` 新增 9 条（保存 4 种地址 400 · DNS 编码失败 2 种 · 发送时 InvalidURL 记一次尝试 · ping 不 500 · 一行抛异常不拖垮整批），
 撤掉修复后全红，恢复后全绿。SQL Server / MySQL 没跑。
+
+## 🔴 Webhook 投递总预算、端点公平与同步回看下限（#473）
+
+**症状**：`deliver_pending` 在默认队列无总时长上限，死端点会长时间占满 worker 阻塞 `health.heartbeat`，并且每轮按 id 从头扫描会让低 id 死端点饿死高 id 正常端点；`updated_since` 接近 `datetime.min` 时减回看窗口会抛 `OverflowError`（500）。
+**根因**：单轮投递未限制总预算与剩余超时，也未按端点轮询或熔断；`datetime.min` 在负 UTC 偏移下做 `astimezone` 仍会溢出。
+**修法**：保持 `open.webhook_deliver_pending` 在默认队列；`deliver_pending` 增加 60s 总预算，同批按 `webhook_id` 轮询且同一轮连续失败 2 次后跳过该端点；`_apply_sync_lookback` 改用 `1970-01-01 UTC` 下限。三个讲究：
+
+- 🔴 **预算不够就不开始，不能把超时截短**：第一版把剩余预算当 `timeout_cap` 传进 `_post`，预算快用完时开始的那一行超时被截到零点几秒，
+  对方只是正常地慢一点也落成一次失败 —— `attempts` 涨、端点连续失败涨，攒到阈值端点被**自动停用**，而对方没有任何问题。
+  现在剩余预算不足一次完整的 `_request_limit()` 就停、留给下一轮；本轮第一行总是发（超时配得比预算长时不至于一行都发不出）。
+  「发过没有」要单独记（`_Run.started`），不能看 `stats` 非空 —— 回收了停住的行时 `stats` 里先有 `stale`
+- 🔴 **正常端点先发**：只在批内轮询不够。`failed_by_webhook` 每轮清零、每轮从 id 0 翻页，3 个超时型死端点的积压排在前面，
+  每轮第一圈轮询就把 60 秒花完，后面的正常端点一直饿着。现在 `due_targets(failing=)` 分两遍：先取端点 `consecutive_failures = 0` 的，再取其余（外连接，端点已删的行归第一遍、交给 `deliver_one` 落 exhausted）
+- `exhausted` 也计入本轮连续失败：用完次数的最后一次、410 都是真发了、真失败了；只数 `failed` 的话，积压多是最后一次重试的死端点永远攒不够 2 次
+
+**实测证据**：`tests/test_sync_and_webhook_budget.py` 9 条 + `test_webhooks.py::test_failing_endpoints_are_delivered_after_healthy_ones`（真查询；
+让 id 更小的那一行所属端点「失败过」，否则区分不开新旧顺序 —— fan-out 的插入顺序不跟端点建立顺序走，第一版就撞在这个前提上）。
+变异各有测试变红：「剩余 > 0 就开始」· 去掉第一行总发 · 用 `stats` 非空判「发过」（`stale=3` 那条红）· `exhausted` 不计失败 · 两遍顺序反过来 · 不按健康分流。
+PostgreSQL 私有库全套 2316 条过（2026-12-02）。SQL Server / MySQL 交给 CI。
+
+### 单飞：同一时刻只跑一轮（#473 的后续）
+
+**症状**：一轮最长 60 秒，beat 每 15 秒派一次、提交后还补踢，好几轮同时跑；各自的 `failed_by_webhook` 不共享，同一个死端点在同一段时间里被重复试
+（`claim` 保证同一行不会发两遍，所以不是重复投递，是多耗超时、多涨连续失败）。
+**修法**：worker 入口改调 `deliver_pending_single_flight`：Redis 锁（`redis_client.lock`，带令牌、过期 = 预算 + 一次完整请求 + 60 秒，worker 死了自己过期）。
+`deliver_pending` 本身不碰 Redis —— 它的单元测试跑在 `asyncio.run()` 里，共享的 `redis_client` 进不去一次性循环。三个讲究：
+
+- 🔴 **抢不到锁的那一脚不能直接丢**：它多半是提交后的踢，而正在跑的那一轮不一定还会看到新行（这一遍最后一页已取完 / 已进入失败端点那一遍 / 预算用完），丢了就要等下一次 beat。
+  所以**先登记**（`RERUN_KEY`）**再抢锁**，持锁的一方放锁后看到登记就再来一轮，最多补 `MAX_RERUNS` 轮（一直有提交进来时剩下的交给 beat）。
+  顺序反过来（抢锁失败再登记）的话，登记可能落在对方「放锁 → 查登记」之后，这一脚就丢了 —— ⚠️ 这条竞态是**推理**，没有测试能稳定构造那个交错
+- 拿到锁先清掉登记（自己那一次由这一轮兑现），不然每次都白补一轮
+- Redis 不可用时**不加锁照旧投递**：重叠只是多试几次死端点，停发才是事故
+- 🔴 **出错路径也要放锁、也要兑现登记**（评审抓到的）：这一轮抛了 → 先放锁、看到登记就另派一个任务（那一脚自己早已返回 None）；
+  拿到锁之后 Redis 断了 → 尽量放锁再不加锁投递，否则锁挡到 TTL（2 分多钟）过期，期间每一脚都只登记不投递；
+  放锁本身抛的 `ConnectionError` 不是 `LockError`，只接后者会把一轮成功的投递报成任务失败。最后一轮不取走登记，留给下一个持锁的
+
+**实测证据**：`tests/test_webhook_single_flight.py` 8 条（真 Redis，经 `client.portal.call` 跑在 TestClient 的循环上）。变异各有测试变红：
+不加锁 · 不补跑 · 拿到锁不清登记 · Redis 挂了不兜底 · 补跑上限放大 · 炸了不另派 · Redis 中途失败不放锁 · 放锁只接 `LockError` · 最后一轮也取走登记。⚠️ 并发那条第一版把两次调用写成了 `[await a, await b()]` —— 那是**先后**不是并发，
+锁怎么写都绿不了「另一个返回 None」，红了才发现；要 `create_task` + `gather`。PostgreSQL 私有库全套 2324 条过（2026-12-02）。
+
+## 🔴 对方域名下线之后，停用 / 改名要过得去（#498）
+
+**症状**：端点地址的域名 NXDOMAIN 之后，管理员想先停用它（界面上启停只有 `PUT /open-webhooks/{pk}` 这一条路）或改个名，被 400 `dns_failed` 拒；
+只剩删端点（连带硬删全部投递记录）或等自动停用。应用收回了某个 scope 之后，订阅了相应事件的端点同样停不掉。
+**根因**：`update` 无条件调 `_check`，每次都重新做 DNS + 公网判定、重新核 scope。
+**修法**：编辑时只在「这次保存会让它按新配置开始投」时才查 —— 地址检查在**地址变了或从停用改成启用**时跑，事件名 / scope 检查在**事件变了或从停用改成启用**时跑；
+新建照旧全查。投递前每次的 SSRF 检查（`deliver_one`）不受影响，所以停用前那一段地址照样拦得住。
+**实测证据**（2026-12-03，PostgreSQL 16 私有库）：`tests/test_webhooks.py::TestSsrf::test_an_endpoint_whose_domain_is_gone_can_still_be_disabled_and_renamed`
+（`_resolve` 打桩成抛 `OSError`：停用 200、停用时改名 200、改回启用 400 `dns_failed`、换地址 400）+
+`TestFanOut::test_scope_revoked_endpoint_can_still_be_disabled`（收回 `dept:read` 后停用 + 改名 200、改回启用 400）。
+变异：两项都改回恒查 → 前一条红；地址检查去掉「改回启用」→ 前一条红；事件检查改回恒查 → 后一条红。

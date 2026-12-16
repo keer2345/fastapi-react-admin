@@ -15,8 +15,10 @@
 import asyncio
 import json
 
+from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -24,6 +26,8 @@ from sqlalchemy import text
 from starlette.testclient import TestClient
 
 from backend.common.exception import errors
+from backend.common.i18n import i18n
+from backend.core.conf import settings
 from backend.database.db import create_database_async_engine, create_database_async_session, get_database_url
 from backend.plugin.workflow.service import ai_fill_service
 from backend.plugin.workflow.tests.conftest import ok
@@ -149,6 +153,30 @@ def test_only_fields_the_initiator_can_fill_reach_the_model(
     assert data['values'] == {'f_reason': '去上海见客户'}
 
 
+def test_today_is_the_fillers_own_date_not_the_servers(client: TestClient, login: Any, flow: str, model: Any) -> None:
+    """🔴 时区体检 2026-12-07：给模型的「今天」原来是服务端时区的日期。
+
+    服务端在上海、填单人在洛杉矶时，洛杉矶周一下午上海已经是周二 —— 说「明天请假」被填成周三，
+    人不细看就照这个日期提交了。改成按填单人的显示时区（`sys_user.timezone`）算。
+
+    两个时区一前一后（-11 / +14），任何时刻至少有一个和上海不是同一天，所以退回服务端日期总有一个红。
+    """
+    headers = login('sunqiang')
+    server_today = datetime.now(ZoneInfo(settings.DATETIME_TIMEZONE)).date()
+    differed = False
+    try:
+        for zone in ('Pacific/Pago_Pago', 'Pacific/Kiritimati'):
+            ok(client.put('/sys/users/me/timezone', headers=headers, json={'timezone': zone}))
+            fake = model({'values': {}})
+            ok(_fill(client, headers, flow, words='明天请假'))
+            want = datetime.now(ZoneInfo(zone)).date()
+            assert json.loads(_user_text(fake))['today'] == want.isoformat(), zone
+            differed |= want != server_today
+    finally:
+        client.put('/sys/users/me/timezone', headers=headers, json={'timezone': settings.DATETIME_TIMEZONE})
+    assert differed, '两个时区都和服务端同一天，这条测试没测到东西'
+
+
 def test_each_value_is_checked_like_a_submission(client: TestClient, login: Any, flow: str, model: Any) -> None:
     """好的收下并归一，坏的丢掉并说原因，模型编的字段 ID 静默丢 —— 不因为一个坏值全部作废"""
     model({
@@ -210,6 +238,18 @@ def test_filling_writes_nothing_but_an_audit_row(client: TestClient, login: Any,
     rows = _calls()
     assert len(rows) == before + 1
     assert rows[-1]['status'] == 'done' and rows[-1]['model'] == 'fake-vl' and rows[-1]['prompt_tokens'] == 300
+
+
+def test_no_model_configured_says_so_instead_of_hiding(
+    client: TestClient, login: Any, flow: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#511：模型改从 `LLM_*` 配置取。没配时要回一句说得清的错（硬纪律 9），不是 500、也不能带出缺了哪几个配置项"""
+    for key in ('LLM_BASE_URL', 'LLM_API_KEY', 'LLM_MODEL'):
+        monkeypatch.setattr(settings, key, '')
+    res = _fill(client, login('sunqiang'), flow, words='见客户')
+    assert res.status_code == 400, res.text
+    assert res.json()['msg'] == i18n.locales['zh-CN']['error']['workflow']['ai_no_provider'], res.text
+    assert 'LLM_' not in res.text
 
 
 def test_a_gateway_error_is_shown_and_recorded(client: TestClient, login: Any, flow: str, model: Any) -> None:

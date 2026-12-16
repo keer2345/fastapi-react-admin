@@ -7,12 +7,21 @@ sidebar:
 
 import shot from '../../../../../../../docs/screenshots/sandbox.png'
 import ProductShot from '../../../../components/ProductShot.astro'
+import DiagramFlow from '../../../../components/DiagramFlow.astro'
+import { flows } from '../../../../data/flows'
 
 Three things you reach for when writing business pages: the **component sandbox** shows every component in the library, lets you tweak its props and copy the code; the **component library** `packages/ui` depends on none of the repository's business packages and can be moved wholesale into another React project; the **frontend / backend contract** `packages/api` generates types offline from the backend's OpenAPI.
 
+This page first picks a component in the sandbox and copies its code, then the checks to run after changing a backend API, then porting the component library and common problems.
+
+<details>
+<summary>Show the component sandbox</summary>
+
 <ProductShot src={shot} alt="Component sandbox: Button" url="localhost:8888/sandbox/components" />
 
-## Where is it in the UI?
+</details>
+
+## UI entry points
 
 | Entry | Path | Who |
 |---|---|---|
@@ -22,7 +31,29 @@ Three things you reach for when writing business pages: the **component sandbox*
 
 The **Developer tools** sidebar node is not in the menu table: the frontend adds it while the sandbox is on, so it uses no permission code and does not appear under Menus. **Whether the sandbox is on** is decided by `DEV_SANDBOX_ENABLED` in Config → **Advanced → Development**: the seed data sets it to `true`; if the key is missing, it is on in development and off in production. Turn it off in Config before going live if you don't want people to see it. The sandbox reads the switch through a dedicated endpoint that returns only those two booleans, so it does not need permission to view Config.
 
-## What is in the component sandbox?
+## Quick start
+
+About three minutes:
+
+1. At the bottom of the sidebar open **Developer tools → Component sandbox** and pick Button on the left.
+2. In the knobs on the right set the variant to outline and the size to lg: the code in the middle gains just those two props — copy it straight into a page.
+3. Open the palette under the theme group, then switch the theme colour and dark mode in Profile and come back: the swatches follow — business code takes colours only from these tokens.
+4. After changing a backend API, run from the repository root:
+
+   ```bash
+   pnpm --filter @admin/api gen:api
+   pnpm typecheck --force
+   ```
+
+## After an API change
+
+<DiagramFlow {...flows.contract.en} />
+
+- **Generating the contract needs no running backend**: the script imports the backend app to get the OpenAPI, offline.
+- **The web app still relies on review**: its request return types are written by hand at each call, so a renamed backend field isn't caught by the type check; the mobile app infers everything from the contract, so a wrong field name fails at once.
+- **Run gates as `pnpm <task>`**, never with `--filter` on one package, or the other packages never get checked.
+
+## Component sandbox
 
 49 demos in groups: inputs and forms, data display, feedback and status, overlays, navigation, tables, composite features, and theme. The page has three columns:
 
@@ -36,7 +67,7 @@ The **palette** (in the theme group) reads the colour tokens **actually in effec
 
 The filter bar (QueryBar) and the data table have too many options for the sandbox's small stage, so each has its own playground that lays its options out to try (the table one switches between server pagination and full scrolling, grouping, sorting, dragging, density and stripes).
 
-## Can the component library be moved into another project?
+## Porting the component library
 
 Yes, by design: `packages/ui` has **not a single import** from the repository's other packages (even translations are injected at run time), and `pnpm arch:check` enforces that in CI. The steps are in [`packages/ui/PORTING.md`](https://github.com/yile2020/fastapi-react-admin/blob/main/packages/ui/PORTING.md):
 
@@ -48,7 +79,7 @@ Yes, by design: `packages/ui` has **not a single import** from the repository's 
 
 There is also a readable component catalogue in [`packages/ui/AGENTS.md`](https://github.com/yile2020/fastapi-react-admin/blob/main/packages/ui/AGENTS.md), covering when to use each component and pitfalls such as size overrides that don't take effect.
 
-## Where does the frontend / backend contract come from?
+## Frontend/backend contract
 
 `pnpm --filter @admin/api gen:api` imports the backend's FastAPI app directly to get the OpenAPI spec and generates `packages/api/src/schema.d.ts`. **No running backend is needed** (generating a contract has nothing to do with runtime). Run it after backend endpoints change.
 
@@ -59,7 +90,7 @@ Where type inference stands, plainly:
 - **Mobile** infers the path, parameters, body and response fields of every request from `schema.d.ts`, so an API change the screens didn't follow fails `pnpm typecheck` (mutation-tested: a wrong field name, path, body field or query parameter name are all caught).
 - **The web client has not switched yet**: its request wrapper is `api.GET<T>(path: string)`, with the path a plain string and the response type `T` written by hand at each call site, so a field renamed in the backend is not caught by the web type check. A few structural issues stand in the way (dynamically built paths, about 20 pages that build query strings with functions); details are in [`packages/api/AGENTS.md`](https://github.com/yile2020/fastapi-react-admin/blob/main/packages/api/AGENTS.md).
 
-## What other checks guard the code?
+## Other code checks
 
 All run in CI and can be run locally:
 
@@ -73,19 +104,45 @@ All run in CI and can be run locally:
 
 The background of these rules is in the "hard rules" section of the root [`CLAUDE.md`](https://github.com/yile2020/fastapi-react-admin/blob/main/CLAUDE.md).
 
-## What it does not do
+## Troubleshooting
+
+### Developer tools missing
+
+Developer tools appear only while the sandbox is on. Check `DEV_SANDBOX_ENABLED` under **Config → Advanced → Development**: on in the seed data; if the key is missing, it's on in development and off in production.
+
+### Type check misleads
+
+Without `--force`, a turbo cache hit prints the **previous** run's log: it may report an error fixed long ago, or miss a new one. Before deleting code or calling something done, always run `pnpm typecheck --force`.
+
+### Web misses field changes
+
+Web requests aren't typed from the contract yet (`T` in `api.GET<T>(path)` is hand-written), so the web type check can't see a renamed backend field. After changing an API, search the web code for that field.
+
+### Ported buttons look unstyled
+
+`globals.css` wasn't brought along, or Tailwind's `@source` doesn't point at your own source — a wrong path raises no error, it just generates no styles. Work through the checklist in [`PORTING.md`](https://github.com/yile2020/fastapi-react-admin/blob/main/packages/ui/PORTING.md).
+
+### Pagination shows braces
+
+Symptom: the pagination bar shows `共 {{total}} 条` (a raw template).
+
+Cause: a component uses `react-i18next`'s `useTranslation()` directly with no i18next instance attached — bare `react-i18next` then returns the template as-is, while text without numbers looks fine.
+
+Fix: always use `useT()` from `packages/ui` in components, which interpolates even without an instance; or attach your own i18next as `PORTING.md` describes.
+
+## Limitations
 
 - The sandbox demonstrates `packages/ui` components only, not business pages.
 - The Developer tools node is not in the menu table, so roles cannot control who sees it: when it is on, every signed-in user can.
 - The web client's API types are not inferred from the contract yet; see above.
 
-## Where is the code?
+## Source code
 
 - Sandbox: [`pages/dev-sandbox/`](https://github.com/yile2020/fastapi-react-admin/tree/main/packages/platform/src/pages/dev-sandbox) (`demos/` holds each demo, `api.ts` the switch) · playgrounds [`pages/playground-query/`](https://github.com/yile2020/fastapi-react-admin/tree/main/packages/platform/src/pages/playground-query) · [`pages/playground-table/`](https://github.com/yile2020/fastapi-react-admin/tree/main/packages/platform/src/pages/playground-table) · the sidebar node in [`shell/sidebar/use-sidebar.ts`](https://github.com/yile2020/fastapi-react-admin/blob/main/packages/platform/src/shell/sidebar/use-sidebar.ts)
 - Component library: [`packages/ui/`](https://github.com/yile2020/fastapi-react-admin/tree/main/packages/ui) · theme tokens [`packages/ui/src/styles/globals.css`](https://github.com/yile2020/fastapi-react-admin/blob/main/packages/ui/src/styles/globals.css)
 - Contract: [`packages/api/`](https://github.com/yile2020/fastapi-react-admin/tree/main/packages/api) (generator `scripts/gen.mjs`)
 - Check scripts: [`scripts/`](https://github.com/yile2020/fastapi-react-admin/tree/main/scripts)
 
-## Try it on the demo
+## Try the demo
 
 On the [live demo](https://fra.wubunan.com/sign-in) (`admin` / `123456`), open **Developer tools → Component sandbox** at the bottom of the sidebar, pick **Button**, set variant to outline and size to lg on the right, and see that the code in the middle gained exactly those two props; then open the palette, switch the accent colour in Profile and come back to compare.

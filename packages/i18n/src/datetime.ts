@@ -79,9 +79,30 @@ function resolveBrowserTimeZone(): string {
   }
 }
 
-/** 设置显示时区（IANA 标识，如 `'Asia/Shanghai'`）。传空值则回落到浏览器时区 */
+/**
+ * 这个运行环境的 `Intl` 认不认这个时区。
+ *
+ * 后端按 Python `zoneinfo` 校验时区，浏览器 / Electron 用的是自己那份 ICU —— 两份库
+ * 不同步（旧浏览器、旧 Electron 没有新近改名 / 新增的时区）。不认的时区一旦存进来，
+ * 之后每次 `new Intl.DateTimeFormat({ timeZone })` 都抛 RangeError（#494）。
+ */
+export function isSupportedTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 设置显示时区（IANA 标识，如 `'Asia/Shanghai'`）。传空值则回落到浏览器时区。
+ *
+ * 🔴 浏览器不认的时区也回落到浏览器时区（#494）—— 不校验就存的话，
+ * 凡是显示时间的地方都抛 RangeError，所有页签进错误块，而起因只是个人中心里的一个设置。
+ */
 export function setDisplayTimeZone(tz: string | null | undefined): void {
-  displayTimeZone = tz || resolveBrowserTimeZone()
+  displayTimeZone = tz && isSupportedTimeZone(tz) ? tz : resolveBrowserTimeZone()
 }
 
 export function getDisplayTimeZone(): string {
@@ -312,4 +333,49 @@ export function dateKey(at: ServerTime): string | null {
   if (ms === null) return null
   const p = partsInDisplayZone(ms)
   return `${p.year}-${p.month}-${p.day}`
+}
+
+/** 显示时区里的墙上时间读数（`month` 从 1 起） */
+export interface WallClock {
+  year: number
+  month: number
+  day: number
+  hour: number
+  minute: number
+  second: number
+}
+
+/**
+ * 某个时刻（默认现在）在**显示时区**里的年月日时分秒。
+ *
+ * 🔴 要「现在几点 / 今天几号」一律从这里取，不许 `new Date().getHours()` / `.getDate()` 这一类 ——
+ * 那读的是**浏览器 / 设备**时区。显示时区默认跟着浏览器走，开发机和绝大多数用户两者相同，错的写法算出来也对；
+ * 只有把个人中心的时区设得和设备不同才露馅（#404、#332、#474 是同一个错在三处各修一次）。
+ * `pnpm arch:check` 的 `local-now` / `local-date-fields` 拦这两种写法。
+ * 日历 / 选择器在 `packages/ui` 里有自己的一份（`lib/wall-clock.ts`，那个包对 workspace 零依赖）。
+ */
+export function wallClock(at: ServerTime = Date.now()): WallClock | null {
+  const ms = toEpochMs(at)
+  if (ms === null) return null
+  const p = partsInDisplayZone(ms)
+  return {
+    year: Number(p.year),
+    month: Number(p.month),
+    day: Number(p.day),
+    // 个别引擎在 h23 下仍把午夜写成 24
+    hour: Number(p.hour) % 24,
+    minute: Number(p.minute),
+    second: Number(p.second),
+  }
+}
+
+/**
+ * 两个时刻在显示时区里隔了几个自然日：`to` 比 `from` 晚几天，同一天是 0。分「今天 / 昨天 / 本周」这类组用。
+ * 按自然日算，不是按 24 小时算 —— 昨晚 23 点到今早 1 点是 1 天。
+ */
+export function calendarDaysBetween(from: ServerTime, to: ServerTime): number | null {
+  const a = wallClock(from)
+  const b = wallClock(to)
+  if (!a || !b) return null
+  return Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000)
 }

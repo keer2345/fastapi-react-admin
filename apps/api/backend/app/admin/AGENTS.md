@@ -47,6 +47,10 @@ requirements 先接 `\` 续行（不接的话锁哈希的写法每次启动都�
 **实测证据**：`test_plugin_lifecycle.py` 新增 7 条，撤掉修复跑一遍 7 条全红 —— 必需插件 Redis 里仍是 `'0'`；依赖方状态 `['0','1','1','1']`；
 git 那条抛 `ServerError` 且目录被删；卸载被依赖的插件 `code 200`；续行那条 `False`；`FileNotFoundError` 冲出来；`.env` 末尾留着「# 真密钥」。
 
+🔴 **能力型插件（没有 `[app]` / `[api]`）校验放行、加载侧原来不认**（#498）：`parse_plugin_config` 只产出扩展级 / 应用级条目，别的插件 `depends_on` 它时
+启动抛「依赖的插件不存在」、API 起不来，它的 `hooks.py` 也不注册（hooks 按 `get_ordered_enabled_plugins` 走）。现在返回第三个列表（路由字段为空），依赖解析、hooks、`build_final_router` 都用全量。
+**实测证据**：`test_plugin_lifecycle.py::test_capability_plugin_takes_part_in_dependency_resolution`；`get_ordered_enabled_plugins` 不并入能力型 → 红。`build_final_router` 那一处只读过代码、没有单独的测试。
+
 ## 用户快照：刷新身份查询与提交后清理（#313）
 
 🔴 **受限用户带有效 Bearer 调 `/auth/refresh`，会误报「账号已停用」并撤销会话。**
@@ -344,3 +348,153 @@ SQL Server 2022（`sys.identity_columns` 对这张表 0 行）/ MySQL 8.4；之�
 `test_export.py::test_a_failed_delete_commit_keeps_the_file`（修前文件已删）·
 `test_dict_cache_after_commit.py::test_atomic_false_still_swallows_a_key_builder_error_when_a_session_is_passed`（修前 `UnboundLocalError`），
 三条修前红、修后绿。`test_revoke_after_commit.py` 的先后断言改成记在最外层 `after_commit` 上（原来记在 `before_commit`，证明不了「提交成功之后」），修后照绿。
+
+## 通行密钥（Passkey / WebAuthn）登录
+
+`service/passkey_service.py` · `auth_service.passkey_login` · 表 `sys_user_passkey`（迁移 `av000000userpasskey`）· 依赖 `webauthn`（py_webauthn）。
+前端：登录页 `apps/web/src/routes/_guest/-passkey-sign-in.tsx` · 个人中心 `pages/profile/passkey-block.tsx` · 用户管理「安全」抽屉的「清除全部通行密钥」（超管）·
+浏览器侧 `packages/platform/src/auth/passkey.ts`（用原生的 WebAuthn L3 JSON 方法，不引 simplewebauthn）。
+
+配置：`PASSKEY_RP_ID` + `PASSKEY_ORIGINS` 两项都配才启用（`.env`，不在参数配置里）；prod 启动检查要求正式域名 + https、来源主机属于 RP ID（`core/conf.py: _check_passkey`）。
+
+| 设计 | 不这样做会怎样 |
+|---|---|
+| 只做**不先输用户名**的流程（可发现凭据，登录挑战不带 `allowCredentials`） | 先输用户名再要挑战，「这个账号有没有通行密钥」就从挑战里漏出去了（同手机登录的防枚举） |
+| 注册和登录都**要求用户验证（UV）** | 捡到一把没锁的安全钥匙就能登 |
+| 通行密钥登录**不再走二次验证**（`mfa_gate`），被强制开 MFA 的人也一样 | 带 UV 的通行密钥本身就是两个因素；再要动态码等于白做（这是刻意的） |
+| 挑战存 Redis、`GETDEL` 一次性 | 截下来的断言在挑战有效期内能重放 |
+| **添加前本人再确认一次**：有密码的要当前密码，只用第三方登录的号要这个会话刚用第三方账号验证过，开了二次验证的再要动态码（#457 评审） | 只凭一个泄露的 access token（30 分钟）就能添上攻击者自己的认证器 —— 通行密钥登录不走二次验证、改密码也不动它，等于长期后门。**实测证据**：`test_adding_a_passkey_needs_the_current_password` 三条 + 要动态码那条，去掉 `_reauth` 四条全红 |
+| 失败对外一律「通行密钥无效」，原因只进日志；只计入 **IP** 失败，不计入账号 | 区分原因就是凭据核对器；按账号计等于谁都能把别人锁住 |
+| 唯一键是凭据 ID 的 sha256，不是凭据 ID | 凭据 ID 最长 1364 字符，MySQL utf8mb4 下唯一索引超长 |
+| RP ID / 来源**只从配置读**，不从请求头推 | 换个域名访问就是另一个站；钓鱼代理能改 Host |
+| 审计单独登记成「通行密钥」对象（名称 + 所属用户），钥匙材料和计数类列全忽略 | 一对多没法像二次验证那样折叠成用户上的开关；计数每次登录都写，记了就是刷屏 |
+
+### 🔴 本地开发要从 `localhost` 打开页面，不能用 `127.0.0.1`
+
+RP ID 不能是 IP：从 `http://127.0.0.1:8888` 打开时浏览器直接 `SecurityError: This is an invalid domain.`，界面上是「当前网址不能使用通行密钥」。
+而硬纪律里「浏览器要开 `127.0.0.1:8888`」（refresh cookie 跨站）那条依然成立 —— 所以开发 / 实测通行密钥时**前后端都换成 localhost**：
+后端 `PASSKEY_RP_ID=localhost PASSKEY_ORIGINS='["http://localhost:8888"]'`，前端 `VITE_API_BASE=http://localhost:8088`，页面开 `http://localhost:8888`。
+现有 E2E 全在 `127.0.0.1` 上，通行密钥没有进 E2E 套件（要单开一套 localhost 的配置）。
+
+### 🔴 ego 浏览器测不了 WebAuthn，用 Playwright Chromium + CDP 虚拟认证器
+
+ego（定制 Chromium）里 `navigator.credentials.create()` 3 毫秒就 `NotAllowedError`，加了 CDP 虚拟认证器、开了焦点模拟也一样 —— 它屏蔽了 WebAuthn。
+Playwright 自带的 Chromium 正常：`ctx.newCDPSession(page)` → `WebAuthn.enable` → `WebAuthn.addVirtualAuthenticator`
+（`ctap2` / `internal` / `hasResidentKey` / `hasUserVerification` / `isUserVerified` / `automaticPresenceSimulation`）。⚠️ 虚拟认证器按 CDP 会话生效，启用和使用要在同一个会话里。
+
+### 🔴 注册时的用户句柄要读库，不能读登录快照（浏览器实测抓到的）
+
+**症状**：个人中心「添加」成功，用它登录一律「通行密钥无效」，后端日志「userHandle 和它所属的用户对不上」。
+**根因**：注册时用户句柄（`user.uuid`）取自 `request.user` —— Redis 里的登录快照；登录时按凭据查库里的用户、拿库里的 uuid 比。
+本机几套库（`fba` / `fba_test` / 私有库）共用一个 Redis、管理员的雪花 ID 相同，快照里的 uuid 是别的库写进去的。正常部署不会两边不一致，但注册不该依赖缓存里的字段。
+**修法**：`passkey_service._from_db` 注册时从库里重读用户，**必须包 `bypass_data_scope()`** —— 已登录请求里 DAO 套着当前用户的数据范围，
+STAFF 这类「开了过滤、没有规则」的人连自己都查不到（同上面「用户快照」一节刷新 token 那条；第一版没包，测试成片 404）。
+**实测证据**：`test_registration_uses_the_uuid_in_the_database_not_the_cached_snapshot`（篡改 Redis 快照里的 uuid 再注册、登录）：
+改回用快照 → 这条红；去掉 `bypass_data_scope` → 18 条红。
+
+**实测证据**（2026-11-26，PostgreSQL 私有库 + Redis）：
+- `tests/api_v1/test_passkey.py` 28 条，浏览器那一侧是纯 Python 的软件认证器（P-256，按规范拼 authenticatorData / clientDataJSON / 签名），走真实接口和真的 py_webauthn 校验。
+  变异 12 处各自红：登录不要 UV · 来源放行任意 · 不核对 userHandle · 挑战不作废 · 仍走二次验证 · 失败计入账号 · 查无凭据换一句话 · 注册不要 UV ·
+  不查账号状态 · 公钥按普通列记审计 · 注册用快照 · 去掉 `bypass_data_scope`。
+  ⚠️ 第一版有两处变异没红：「挑战只能用一次」第二次交的是同一份断言（计数没增长，本来就会被拒）；「查无 / 已删同一句」只两者互比（它们走同一个分支）—— 改成新签的断言、和固定文案比之后才红
+- 浏览器（Playwright Chromium 1234 + CDP 虚拟认证器，真实前后端，localhost）9 步：登录页有按钮 → 密码登录 → 个人中心添加（认证器里多了一把 `rpId=localhost` 的可发现凭据）→
+  同一台设备再加被拒「已经添加过了」→ 清掉会话后用通行密钥登录进工作台，refresh cookie 可用 → 认证器拒绝用户验证时提示「已取消，或者等太久超时了」→
+  从 `127.0.0.1` 打开点按钮提示「当前网址不能使用通行密钥」→ 删除 → 删掉后再登录「通行密钥无效」
+- 迁移在 PostgreSQL 私有库上 up → down → up；MySQL / SQL Server 没在真库上跑过迁移（CI 的 SQL Server job 会跑模型 ↔ 迁移的一致性检查）
+
+**没验过**：真实平台认证器（Windows Hello / Touch ID / 安卓）· 手机扫码的跨设备（hybrid）流程 · Safari / Firefox · 桌面端和手机 App（入口隐藏：桌面端渲染层在 `app://local` 上，RP ID 对不上 —— 按规范推出，没实测）。
+
+### 🔴 合进来之后扫出来的四条（#470）
+
+| 症状 | 根因 | 修法 |
+|---|---|---|
+| 第三方登录建的号（没有密码）建号满 `USER_PASSWORD_EXPIRY_DAYS`（默认 365）后，通行密钥登录一律「密码已过期，请修改密码」；第三方登录照样能进。手机验证码登录同样（#171 起就有，通行密钥照抄了那一行） | 过期检查按 `last_password_changed_time` 算，而那一列在第三方建号时取 `default_factory` = 建号时刻 | `check_password_expiry_status(db, user)` **收用户、不收时间**，没有密码直接返回 None。❌ 别靠把那一列置空：函数里 `not password_changed_time` 那一支把空值当**已过期** |
+| 断言的 `response` 是字符串 / 数组、而 rawId 命中库里一把真钥匙时：500，不计 IP 失败、不写登录日志；查无那把钥匙时却是 403 | 取 userHandle 的 `.get` 抛 AttributeError，不是业务异常，`passkey_login` 的两个 except 都接不住 | `_assertion_parts` 在**查库之前**校验形状，不对就「通行密钥无效」 |
+| 添加时浏览器弹窗点了取消，再点「添加」（框里还是那个码）必报「动态码不对」；用恢复码的每试一次白烧一个，剩余数还不刷新 | 再确认（`POST /me/passkeys/options`）成功即提交：时间片记下、恢复码标已用 —— 而浏览器那一步还没开始 | 前端把这份挑战留到用掉或过期（`pages/profile/passkey-confirmation.ts`），重试直接拿它；交到服务端那一次失败才丢（注册接口一进来就 `GETDEL`）。取完挑战就清空密码 / 动态码框、作废二次验证状态 |
+| 密码状态 / 二次验证状态取数失败时，「当前密码」「动态码」框直接不画，表单照样能交，后端回「当前密码不对」而界面上没地方填（硬纪律 9） | 按 `data?.has_password` / `data?.enabled` 条件渲染，没读 `.error`；`passwordStatusQuery` 还是 `retry:false` | 两条查询任一失败显示 `QueryError` + 重试、禁止提交；还在取时也禁止提交 |
+
+⚠️ 第三条没改后端「取挑战时就消费码」：把消费挪到注册那一步，TOTP 码可能在用户磨蹭弹窗时过了窗口，注册时再验会失败（按 RFC 6238 的窗口推的，没实测）；留挑战不放宽任何校验。
+
+**实测证据**（2026-11-30，PostgreSQL 私有库 + 一次性 Redis）：`test_passkey.py` 新增 4 条，连同认证 / 手机登录 / 二次验证共 77 条全绿。
+变异：去掉「没有密码直接返回」→ `[no-password-200]` 红（`{'code': 403, 'msg': '密码已过期，请修改密码后重新登录'}`），有密码的对照组照绿；
+去掉形状校验 → `[string]` `[array]` 两条红。`tests/test_password_expiry.py` 3 条直接测函数（手机验证码登录的夹具是 admin，不好清它的密码，靠这条守），去掉那一行时两条无密码用例红。
+前端 `passkey-confirmation.test.ts` 8 条（留多久 · 交给浏览器的 `timeout` 是剩余时长 · 浏览器的错留、`ApiError` 丢，网络错误也是 `ApiError`）。
+**没验过**：浏览器里「取消 → 再点添加」和「状态取数失败显示错误块」这两段交互（通行密钥不在 E2E 套件里，见上）。
+
+## 🔴 SQL Server：删用户 × 用户导入提交互相死锁（1205），删两个不同的人也会（#455）
+
+**症状**：SQL Server（RCSI 关着）上并发删用户、导入用户提交，其中一个 500：`(1205) … chosen as the deadlock victim`，
+语句是 `SELECT sys_user_role.user_id, sys_user_role.role_id … WHERE user_id IN (?)` 或 `DELETE FROM sys_user_role WHERE user_id = ?`。
+另一个等满死锁检测的周期（最长 5 秒）后成功（CI run 45802588036：导入被挡 4.4 秒）。PostgreSQL 上永远碰不到。
+同一个形状不只这一对：**删两个不同的用户**、两个角色同时存权限矩阵，都会撞。
+
+**根因**：四张关联表（`model/m2m.py`）的主键是 `(id, 父列, 成员列)`，以雪花 `id` 领头，按父列（`user_id` / `role_id` / `data_scope_id`）
+删、查都用不上它，只能扫全表（实际扫的是 `ix_sys_user_role_id`，最窄的覆盖索引）。RCSI 关着时读也要加共享锁，扫描在**每一行**上要锁，
+排在别的事务没提交的行后面。删用户、导入、改角色都往这张表里写行，数据变更审计又在语句之前、提交之前各按父列拍一次快照
+（`common/data_change/capture.py: _snapshot`）—— 两个事务各攥着几行没提交的、又都去扫，就成环。
+
+**修法**：两处，缺一处都不够。
+- 四张关联表的父列建索引（迁移 `aw000000m2mparentidx`）。删除、`user_id = ?` 的查询改走 seek，只碰自己那几行
+- 审计按键取行一律经 `capture._by_keys`，SQL Server 上加 `WITH (FORCESEEK)`：**只有索引不够** —— 小表上 `user_id IN (20 个值)`
+  优化器宁可扫整个新索引也不做 20 次 seek（计划缓存里实测是 Index Scan），导入那条快照照样排在别人的行后面。
+  只在这一列确实领头某个索引时才加，没有可 seek 的索引时 `FORCESEEK` 直接报 8622
+- ❌ **没有做 1205 重试**（仓库里本来也没有，E2E 客户端那层重发是 #459 加的）：导入在提交前就 `GETDEL` 掉了令牌，整请求重放只会报「令牌过期」；
+  删除的会话撤销挂在后台任务上。结构上不成环比事后重发干净
+- ⚠️ 顺带看到的、**没改**：导入那批建号在保存点里，1205 时 SQL Server 已经回滚了整个事务，保存点退出时再报
+  `Cannot roll back sa_savepoint_1 … (6401)`，盖住了原来的 1205；`_user_commit` 把它吞成每行「这一行没有写进去，详情见服务端日志」，日志里只看得见 6401
+
+**实测证据**（2026-11-27，本机 SQL Server 2022，私有库 `fba_dlk_test`，真实的 `user_service.delete` / `USER_IMPORT.commit`，每方各一条连接）：
+
+| | 修之前 | 只加索引 | 索引 + FORCESEEK |
+|---|---|---|---|
+| 删 × 导入混跑（3 对 × 4 轮） | 16 次 1205 | 7 | 0（再跑 10 轮也是 0） |
+| 只删（6 个不同的人 × 4 轮） | 18 | 0 | 0 |
+| 只导入（6 批 × 4 轮） | 10 | 7 | 0 |
+| 4 个角色同时存权限 × 4 轮 | 7 | — | 0 |
+
+死锁图（`system_health` 的 `xml_deadlock_report`）：修之前全是 `sys_user_role / ix_sys_user_role_id` 上的 keylock，X 持有 / S 或 U 等待；
+只加索引之后变成 `ix_sys_user_role_user_id` 上的同一个形状。⚠️ 图里的 `inputbuf` 被打成 `*password---`（批里有 password 字样），
+语句要从 Python 侧那条异常的 `statement` 取。
+守卫是 `tests/api_v1/test_m2m_lock_contention.py` 4 条：两条行为测试（A 事务攥着没提交的行，B 在 `LOCK_TIMEOUT 3000` 下走真实的删除 /
+导入并提交，只在 SQL Server 上跑）+ 两条静态守卫（审计登记过的关联表 / 子表的父列必须领头某个索引 · `FORCESEEK` 只在 mssql、只在有索引时加）。
+变异：库和模型都撤掉索引 → 两条行为测试都红在 1222（`SELECT DISTINCT TOP 501 sys_user_role.user_id …` 和导入的 `IN (20 个参数)`），两条静态守卫也红；
+只去掉 `FORCESEEK` → 导入那条在**新建的小库**（10 行）上两次都红在 1222，⚠️ 但在被复现脚本灌到 2458 行的库上**照样绿**（表大了优化器自己选 seek）。
+迁移在 SQL Server / PostgreSQL 私有库上都是 up → down → up，四个索引按预期出现 / 消失；回归（审计 · 删用户 · 导入 · MFA · 第三方账号 · 迁移守卫）
+SQL Server 231 条、PostgreSQL 86 条（两条 SQL Server 专属的跳过）全绿。**没验过**：MySQL（InnoDB 的 DELETE 走扫描时也会锁每一行，按理同样受益，没跑过）·
+按 `role_id` 查 `sys_user_role`（给角色加人 / 摘人）这一侧没加索引，那条路径没复现过 —— 后来按锁顺序修掉了，见下一节（#472）。
+
+## 🔴 改角色 / 菜单时，「清哪些人的缓存」那条查询要在写之前（SQL Server，#472）
+
+**症状**：SQL Server 上，管理员 A 改角色 R 的名称 / 状态，同一时刻管理员 B 编辑一个用户、把 R 挂给他 —— 其中一个 500：`(1205) … deadlock victim`。
+改菜单 M × 给某个角色存含 M 的权限矩阵，同一个结局。PostgreSQL 碰不到。
+**根因**：`user_cache_manager.clear_by_role_id` / `clear_by_menu_id` / `clear_by_data_scope_id` / `clear_by_data_rule_id` 按**成员列**扫关联表，
+而 service 里原来是先 UPDATE 角色 / 菜单行（排他锁持有到提交）再调它们。编辑用户那边刚写完他的角色行、接着要读这个角色（`crud_user.update`，
+还有审计提交前解析角色名）—— 两边各攥着对方要的锁。上一节的父列索引管不到这里。
+**修法**：四个 service 里所有 `clear_by_*` 挪到写之前（它们只查人、把 Redis 删除登记成提交后的后台任务，所以挪前面不改变「提交后才删」）。
+扫描等别人的时候手里没有角色 / 菜单行的锁，就成不了环。❌ 只给成员列建索引不够：编辑用户是先删后插他自己的角色行，seek 也会撞上那一行（#472 issue 里记的对照实测）。
+只有「这次写不改变谁是成员」的入口能这么挪（改 / 删角色、菜单、数据范围、数据规则，改角色的菜单 / 范围）；加人 / 摘人走 `clear()`，直接给出那几个人。
+**实测证据**（2026-11-30，SQL Server 私有库）：`tests/api_v1/test_cache_clear_lock_order.py` 两条 —— A 写一行关联表不提交，B 走真实的 `role_service.update` /
+`menu_service.update`，等 `sys.dm_exec_requests` 显示 B 被 A 挡住之后 A 去读那个角色 / 菜单。修后 A 读得到、B 随后提交；把两个 service 换回 main 的写法，
+两条都红在 A 的 `Lock request time out`（B 攥着排他锁在等 A）。⚠️ 菜单那条要先给角色挂一个已提交的成员：清缓存的查询从 `sys_user_role` 出发按角色找
+`sys_role_menu`，角色下没人时碰不到 A 那一行（第一版就是这样「前提不成立」的）。回归：admin 模块 + 通知 + 时区 1067 条，SQL Server 全绿；
+PostgreSQL 上 1 条 `test_mfa.py` 的并发用例整套跑时红过一次，单独连跑 3 次都绿，那块代码这次没动。
+
+## 🔴 密码策略的两个静默缺口：prod 最短长度被种子改回 6 · 新密码可以等于当前密码（#471）
+
+| 症状 | 根因 | 修法 |
+|---|---|---|
+| `.env` 设了 8、prod 启动检查也过了，实际生效的最短长度是 6；超管在参数配置页还能改成 1 | 启动检查（`check_production_settings`）只看 `.env`；而每次校验密码前 `load_user_security_config` 都把参数配置表的值写回 settings，三个方言的种子都是 `'6'`，写入侧下界是 1 | `core/conf.py: PROD_PASSWORD_MIN_LENGTH`（8）一处定义：读取侧（`load_user_security_config`）在 prod 下比它松的静默按它算、写入侧（`check_dynamic_int_bounds(..., for_write=True)`，只有 schema 传）在 prod 下把这个键的下界抬到它。dev 不变，种子不改 |
+| 新密码 = 当前密码时改密 / 重置都成功，还刷新了改密时间（等于给快过期的密码「续期」一次）。网页端前端拦着，移动端和直接调接口拦不住 | 「不许复用最近 N 个」只查 `sys_user_password_history`，而当前在用的那个要等下次被换掉才进历史 | `validate_new_password(..., current_hash=user.password)` 先和当前 hash 比，两个调用点（`reset_password` / `update_password`）都传；移动端改密页补同样的前端提示 |
+
+⚠️ 已经在 prod 跑着的库，参数配置页上那一行仍显示种子的 `6`，实际按 8 生效；保存时会被拦下，要改成 ≥ 8 才存得进去。
+🔴 **prod 下限只能加在写入侧**：`check_dynamic_int_bounds` 读写共用，读取侧的 `load_config` 也拿它卡范围。第一版读写一起收紧，
+已上线库里的 `'6'` 每次登录（`check_password_expiry_status` 也会加载这组配置）都被判越界、记一条 ERROR，生效值还回落成 `.env` 的值，
+那段兜底成了死代码（评审抓到的）。所以加了 `for_write` 参数，只有 schema 传。
+没有改种子：测试和 E2E 里大量 6 位密码、dev 也没理由跟着收紧。
+
+**实测证据**（2026-12-02）：`tests/test_password_policy.py` 10 条（只打桩取数 / 写库，不碰数据库；读取侧那条走真实的 `load_config`，只打桩 `config_service.get_all`）。修之前 5 条红：prod 生效值 `assert 6 == 8`、
+写入侧 `check_dynamic_int_bounds(..., '6')` 返回 None、改密 / 重置在新旧相同时一路走到了写库（桩抛出 `stop after write`）；dev 和「换新密码照常写库」两条对照组绿。
+变异各自打红：`update_password` 不传 `current_hash` · 写入侧不抬下界 · 读取侧不兜底 · schema 不传 `for_write` · 读取侧也收紧（红在「不该记 ERROR」，日志原文同上）。
+回归：密码 / 动态配置 / 登录事件 / 改密 / 认证 / 导入 / 用户快照 / prod 配置检查 / i18n 共 119 条，PostgreSQL 私有库全绿。**没验过**：移动端真机上那条提示（只过了 typecheck 和 lint）。
+
+🔴 **分片合并锁要续期，不能写死 TTL（#493）**：原来 `SET NX EX=600`，合并超过 10 分钟锁过期、重试再拼一份（两份对象两条记录，不报错）。现在用带令牌的 `redis_client.lock(timeout=60)` + 合并期间每 20 秒 `reacquire()`，`finally` 取消续期再 `release()`；续期只在 `LockNotOwnedError` 时停（Redis 抖一下不能停、也不能从 finally 冒成 500），续满 30 分钟封顶（合并卡死时不至于永远 409）。实测：TTL 1 秒、合并拖 2.5 秒的三条（续期 / Redis 抖一次 / 持锁上限），各自的变异都红。

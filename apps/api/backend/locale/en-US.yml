@@ -145,6 +145,16 @@ error:
     setup_expired: Setup expired, please scan the code again
     setup_required: Please finish setting up two-factor authentication first
     swagger_unsupported: This account uses two-factor authentication; sign in from the login page (the Swagger shortcut cannot do the second step)
+  passkey:
+    already_registered: This passkey has already been added
+    challenge_expired: This request has expired. Please try again
+    disabled: Passkey sign-in is not enabled (an administrator must set PASSKEY_RP_ID and PASSKEY_ORIGINS)
+    invalid: This passkey is not valid. Try another one or sign in with your password
+    not_found: Passkey not found
+    reauth_failed: The current password is wrong, so the passkey was not added
+    reauth_required: This account has no password yet. Verify your identity with your third-party account under "Set password" in your profile first, then add the passkey
+    register_failed: The passkey could not be added. Please try again (open the page on this site's address and complete fingerprint, face or PIN verification)
+    too_many: You can add at most {max} passkeys. Remove one you no longer use first
   notice:
     not_found: Notice does not exist
     attachment_invalid: The attachment does not exist, or you are not allowed to use that file
@@ -177,6 +187,7 @@ error:
     auto_register_disabled: This {source} account is not linked to any user yet. Sign in with your password first, then link it in your profile
     auto_register_role_missing: 'The default role for auto-registered accounts is not configured or not available ({role}). Please contact the administrator'
     binding_unsupported: Binding {source} is not supported yet
+    email_owner_bound_other: The user with this email is already bound to another {source} account. Sign in with that account, or unbind it in your profile first
     illegal_state_operation: 'Illegal operation: invalid OAuth2 state'
     last_login_unbind_forbidden: This account has no password. Unlinking its last third-party account would lock you out, so set a password first
     reauth_mismatch: The {source} account you authorized is not the one linked to you; verification failed
@@ -215,12 +226,14 @@ error:
     webhook_scope_missing: 'Grant the app "{scopes}" before subscribing to: {events}'
     webhook_url_invalid: 'Webhook URL is not usable: {reason}'
   password:
+    max_bytes: 'Password must be at most {max_bytes} bytes (UTF-8); non-ASCII characters such as Chinese take 2–4 bytes each'
     max_length: Password must be at most {max_length} characters
     min_length: Password must be at least {min_length} characters
     needs_digit: Password must contain a digit
     needs_letter: Password must contain a letter
     needs_special_char: Password must contain a special character (e.g. !@#$%)
     reused: The new password must differ from your last {count} passwords
+    same_as_current: The new password must differ from the current one
   plugin:
     already_installed: This plugin is already installed
     archive_invalid_content: Invalid plugin archive content
@@ -392,8 +405,7 @@ error:
     ai_fill_empty_image: The model returned nothing. The material is an image and the current model may not be able to read images; try one that can (such as a VL model)
     ai_fill_failed: 'The AI could not fill in the form, so nothing was changed. Reason: {reason}'
     ai_fill_file_too_large: The file is too large (10 MB max)
-    ai_no_plugin: The AI assistant plugin is not installed
-    ai_no_provider: 'No model provider is available. Add one under "AI assistant → Models" first'
+    ai_no_provider: No model is configured yet, so AI features are unavailable. Ask an administrator
     ai_model_timeout: The model took too long to respond
     ai_design_failed: 'The AI could not produce a usable workflow, so your design is unchanged. Reason: {reason}'
     attachment_not_yours: You can only attach files you uploaded yourself
@@ -612,6 +624,7 @@ login_event:
 success:
   login:
     mfa_success: Signed in (two-factor)
+    passkey_success: Signed in (passkey)
     oauth2_success: Login success (OAuth2)
     success: Login success
 
@@ -662,8 +675,9 @@ workflow:
   ai_review:
     dispatch_failed: The pre-review task could not be queued (task queue unavailable). Try again later
     bad_output: The model did not answer in the expected format, so this pre-review was discarded
+    # No longer produced (since #511 pre-review no longer goes through the AI plugin); old review rows still store this key
     no_ai_plugin: The AI assistant plugin is not installed, so pre-review is unavailable
-    no_provider: No model provider is available. Add one under AI Assistant → Models
+    no_provider: No model is configured yet, so pre-review is unavailable. Ask an administrator
     not_for_initiator: Pre-review results are only shown to approvers
     retry_not_allowed: Only a failed or timed-out pre-review can be retried
     model_timeout: The model took too long to answer, so this pre-review was discarded

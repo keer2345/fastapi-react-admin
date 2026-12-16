@@ -266,7 +266,7 @@ socket 推送（`notification_new` / `workflow_todo_changed`）和「踢投递 w
 ## AI 预审（#111 第 2 条，`service/ai_review_service.py`）
 
 提交 / 重新提交 → 审批事务里只插一行 `wf_ai_review(pending)` → 提交后 `send_task('workflow.ai_review')` →
-Celery 里调 AI 插件的默认供应商、写结果。配置是流程模型里的 `aiReview: {enabled, points}`，跟着版本发布。
+Celery 里交给审核端（默认调一次 `LLM_*` 配置的模型；🔴 端口与「结论落库前再过白名单」见[运行时子分册](service/AGENTS.md)，#512）、写结果。配置是流程模型里的 `aiReview: {enabled, points}`，跟着版本发布。
 
 - 🔴 **模型调用不进审批事务**：事务里只插行（回滚就一起没了，不留孤儿）；派发在 `ctx.effects` 里（提交之后，
   否则 worker 可能先跑、读不到这一行）。派发失败**当场**标 `failed`；`pending` 超过 10 分钟按 `timeout` 下发 ——
@@ -494,3 +494,7 @@ Qwen3-VL 采购那条要回喂一轮，DeepSeek-V3.2 把「财务总监」留空
 2026-11-09 SQL Server 2022：旧代码上 4 条全红（老数据那条红在列不存在），新代码全绿；整个 `tests/` 164 条全绿。
 变异：去掉「我发起的」`last` 那处 `render()`，中文触发英文读那条当场红（英文触发中文读那条不红 —— `opinion` 列存的本来就是中文）。
 迁移在同一个库上 `downgrade -1` → `upgrade head` → 再 `upgrade head` 都过。
+
+## 🔴 数字字段收到 400 位的整数 → 500（#498，同 `sNaN` / `'1e30'`）
+
+`json.loads` 照收任意长的整数，`math.isfinite(10**400)` **抛 `OverflowError`**（不是返回 False），调用方只接 `FormDataError`；`number` 分支包住、归成「应为数字」。**实测证据**（2026-12-03）：`test_engine.py::test_number_field_rejects_an_integer_beyond_float_range`，去掉那个 `try` → 红在 `OverflowError: int too large to convert to float`。

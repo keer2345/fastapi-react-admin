@@ -9,10 +9,10 @@ ctx-check.mjs        `pnpm ctx:check` —— 核对工程文档里的断言还�
 arch-check.mjs       `pnpm arch:check` —— 依赖箭头 / 多页签纪律 / 组件孤儿 / registry
 gen-ui-registry.mjs  `pnpm ui:registry` —— 从源码 import 生成 packages/ui/registry.json
 gen-brand-icons.mjs  `pnpm brand:icons` —— 从一份图形生成 favicon / 桌面 / 移动端图标
-deploy-prod.mjs      `pnpm deploy:prod:*` —— 生产部署编排
 check-main-head.mjs  发布前查询远端 main，阻止旧提交覆盖 latest / Pages
 release-gate.mjs     release.yml 的闸门：tag 的提交在 main 上且 CI 绿（预发布也一样），输出 prerelease
 latest-release-tag.mjs  ci.yml 迁移链守卫取基线：远端最高正式版 tag；读失败就红，不冒充「没有 tag」
+mobile-version.mjs   release.yml 安卓 job：tag 版本写进 app.json（含 versionCode）· 生成更新清单 latest-android.json（#460）
 loadtest.py          `pnpm loadtest` —— 对只读接口按并发压一段时间，报分位延迟
 ```
 
@@ -182,6 +182,25 @@ markdown 里的反引号路径基本都是真路径，所以 `dead-path` 在那�
 （实测：删 `_shared` 的只读列表工厂时留下了两处）。**判据是人的：
 删文件时顺手 `grep` 一遍文件名。** 那比一个噪音检查便宜。
 
+## 依赖覆盖里那三条「跨大版本」：什么时候能删（#488）
+
+`pnpm-workspace.yaml` 的 `overrides` 大多只在**同一大版本**内抬到修复版，上游声明的范围本来就允许，可以一直留着。
+标「跨大版本」的三条不一样：修复只发在下一个大版本，覆盖把依赖抬到了**上游声明的范围之外**。
+⚠️ 现在用到的 API 核对过还在（见各行注释）；但上游哪天改用了新大版本删掉的东西（minimatch 11 删了 `makeRe` / `matchOne`），
+typecheck、lint、CI 全绿，要到**打包**（桌面安装包 / 移动端 fingerprint）才坏。所以上游一跟上就删。
+
+| 覆盖 | 卡在谁的声明上（2026-12-03 读 `node_modules/.pnpm` 里各包的 `package.json`） | 能删的条件 |
+|---|---|---|
+| `tar@>=7 <8` | `app-builder-lib`（electron-builder）`^7.5.7` · `node-gyp` `^7.5.4` | 两个都声明 tar 8 |
+| `minimatch@>=9 <11.0.8` | `eslint` · `@eslint/config-array` · `@typescript-eslint/typescript-estree` · `@ts-morph/common` · `app-builder-lib` · `@expo/fingerprint` 的 `^10`；`@electron/universal` 的 `^9` | 七个都声明 11（9.x / 10.x 整段都在告警范围、没有修复版） |
+| `glob@>=13 <14.0.6` | `@expo/fingerprint` `^13.0.0`（其余 Expo 包已是 `^14.0.3`） | 它声明 glob 14 |
+
+**判断**：删掉那一行、`pnpm install`、`grep -nE "^  (tar|minimatch|glob)@" pnpm-lock.yaml`，不再有告警范围内的版本
+（tar < 8 · minimatch 9.x / 10.x / ≤ 11.0.7 · glob 13.x / ≤ 14.0.5）就能删，否则加回去。minimatch 3.x / 5.x、glob 7.x 不在范围内
+（也换不了：调用方把默认导出当函数用）。删完照加覆盖时那样实测：桌面端打一次包（AppImage 走 7zip 工具集的 `tar.extract`）、
+对比移动端 fingerprint 的 hash 不变。**实测证据**（加覆盖时，2026-12-02）：本机 AppImage 正常解出 7zip 工具集；release 工作流
+手动试跑（只构建不发布，run 46919613428）四个平台都出包；`@expo/fingerprint` 的 hash 换前换后都是 `0cb1f165…`。
+
 ## `pnpm arch:check`：让依赖箭头不漂
 
 ```bash
@@ -302,6 +321,15 @@ JSON 字符串里的 glob 当成了块注释开头：`"@/*"` 里那两个字符�
 反向验证（各注入一处，改回即绿）：三元分支委托的组件加 `py-4` · 第二层 div 加 `py-4` · `cn("py-4 …")` · 根元素 `mt-4` ·
 `return renderIt()` → 前四个报 `page-root-padding`（行号指到真实那一行）、最后一个报 `page-root-unscanned`；`[&>section]:py-2` 不报。
 
+### 时间：「现在」要按显示时区取（`local-now` / `local-date-fields`，#474）
+
+前端源码里无参的 `new Date()` 和 `new Date(Date.now())`（后面紧跟 `toISOString()` / `getTime()` 的放行，但 `toISOString()` 再切片不放行 —— 切出来的是 UTC 日期），以及 platform / web / mobile 里 Date 的本地字段
+（`getHours()` 这一类、`toLocaleDateString` / `toLocaleTimeString`、`getTimezoneOffset`）都报错 —— 为什么、该用什么，
+见 [i18n 分册](../packages/i18n/AGENTS.md)「「现在 / 今天」只有两个入口」。`packages/ui` 只管前一条（那里的 Date 是墙上时间的盒子）。
+放行写 `tz-ok: <理由>`：同一行，或上面紧挨着的一行**只有注释**（别的语句行尾的标记不连带放过下一行，代码评审指出的）；测试文件不扫；扫到的文件少于 200 个报 `time-scanner-broken`（目录挪了时防假绿）。
+**实测证据**：首跑（修完 #474 那几处之后）还报 4 行、收拾完 0 处；注入 `new Date().getHours()` 报两条，`new Date().toISOString()` / `getUTCDay()` 不报。
+评审跟进注入 8 行：`new Date(Date.now()).getHours()`、`toISOString().slice(0, 10)`、上一行行尾带 tz-ok 的 `new Date()` 都报；`toISOString()` / `getTime()`、上面是独立 `// tz-ok:` 注释行的不报。
+
 ### 列表页那块不手写（`list-body-handwritten`）
 
 用了 `<QueryBar>` 的页面里，一个 `flex-col gap-*` 的类串同时带 `content-scroll:min-h-0` 和 `content-scroll:flex-1` 就报 ——
@@ -382,8 +410,8 @@ pnpm ctx:check          # 死引用 / 死链接 / 死脚本 / 死 testid / 行�
 | `anonymous-title` | 错误 | H1 里没出现自己的目录名 |
 | `budget` | 警告 | 根文件 > 400 行 / 分册 > 500 行 —— 该拆了 |
 
-覆盖 **45 份**文档：`CLAUDE.md` / `AGENTS.md` 之外，还有 `README.md` /
-`CONTRIBUTING.md` / `SECURITY.md` / `PORTING.md` / PR 模板。⚠️ 后面那几个是**后来才加进来的** ——
+覆盖 **75 份**文档（2026-11-26）：`CLAUDE.md` / `AGENTS.md` 之外，还有 `README.md` /
+`CONTRIBUTING.md` / `SECURITY.md` / `PORTING.md` / PR 模板 / 技能 `.claude/skills/*/SKILL.md`。⚠️ 后面那几个是**后来才加进来的** ——
 在那之前它们完全不在覆盖范围，而一次人工梳理就从里面翻出三条过期断言
 （推荐了已被硬纪律否掉的命令 · Playwright 条数停在 44（实际 54）· 闸门清单少两道门）。
 **新增一类文档时先问一句「ctx:check 扫得到它吗」。**
@@ -454,6 +482,9 @@ pnpm ctx:check          # 死引用 / 死链接 / 死脚本 / 死 testid / 行�
 实测（2026-10-31，#193）：#196 新加的 packages/api/src/login.ts 当时只存在于子代理 worktree 里，
 往本分册临时写一句引用它 —— 旧脚本只报那 11 条序言错，**这条死路径一声不吭地过了**；
 跳过 `.claude/worktrees` 之后报 `dead-path`，序言错归零（扫描份数 118 → 59）。
+
+🔴 **`dead-path` 原来不认 `.sh` / `.conf` / `.mdx` / `.html` / `Dockerfile*` / 点开头的路径（#492）**，部署分册最常引用的正是这几类。扩了 `PATHISH`：往部署分册里写 5 个不存在的这类路径，旧正则 0 报、新正则 5 报，真路径照过。
+存量首跑 11 条：`.schemas/…` 是真文件（扫描器跳过点目录、相对路径对不上）→ 改成全路径；其余 9 条是 `.git/hooks/`、`.expo/`、方法名 `print.html`、服务器上的 `docs.conf`、没进仓库的设计稿这类，登记进 `ALLOW`。
 
 ### 这套文档怎么自己长大
 

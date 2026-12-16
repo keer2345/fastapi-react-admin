@@ -2,12 +2,12 @@ import * as React from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  IconAlertTriangle, IconAt, IconAuth2fa, IconBellRinging, IconCheck, IconClock, IconDeviceMobile, IconExternalLink, IconFileExport, IconIdBadge2,
+  IconAlertTriangle, IconAt, IconAuth2fa, IconFingerprint, IconBellRinging, IconCheck, IconClock, IconDeviceMobile, IconExternalLink, IconFileExport, IconIdBadge2,
   IconInfoCircle, IconKey, IconLoader2, IconMail, IconPhoto, IconPlugConnected,
   IconShieldLock, IconSignature, IconUpload, IconUser,
 } from '@tabler/icons-react'
 
-import { BASE_TIME_ZONE, formatDateTime } from '@admin/i18n'
+import { BASE_TIME_ZONE, formatDateTime, getDisplayTimeZone } from '@admin/i18n'
 import { Avatar, AvatarFallback, AvatarImage } from '@admin/ui/components/avatar'
 import { Badge } from '@admin/ui/components/badge'
 import { Button } from '@admin/ui/components/button'
@@ -29,8 +29,10 @@ import { StatusBadge, StatusPill } from '../_shared/status'
 import { PasswordStrength } from './password-strength'
 import { ExportsPanel } from './exports-panel'
 import { MfaBlock } from './mfa-block'
+import { PasskeyBlock } from './passkey-block'
 import { NotifyPrefsPanel } from './notify-prefs-panel'
 import { RecentLogins } from './recent-logins'
+import { timezoneNotice } from './timezone-notice'
 import {
   AVATAR_MAX_BYTES, SOCIAL_SOURCES, passwordStatusQuery, socialBindingsQuery, useReauthUrl, useSendEmailCaptcha,
   useSaveTimeZone, useSocialBindingUrl, useUnbindSocial, useUpdateAvatar, useUpdateEmail,
@@ -388,6 +390,11 @@ function TimeZoneBlock({ me }: { me?: CurrentUser }) {
     }
   }, [])
 
+  // 比实际生效的显示时区：存的那个本设备不认识时已经回落了（见 timezone-notice.ts）。
+  // 不是响应式的，但 meQuery 的 queryFn 先设时区、再把 me 交给组件，me 变了这里跟着重算
+  const effectiveZone = getDisplayTimeZone()
+  const notice = timezoneNotice(me?.timezone, effectiveZone, browserZone)
+
   async function pick(v: string | null) {
     if (!v || v === me?.timezone) return
     setState(IDLE)
@@ -417,10 +424,18 @@ function TimeZoneBlock({ me }: { me?: CurrentUser }) {
           searchPlaceholder={t('搜索时区，如 Tokyo')}
           className="w-full max-w-md"
         />
-        {browserZone && me?.timezone && browserZone !== me.timezone && (
+        {notice === 'mismatch' && (
           <p className="text-xs text-muted-foreground" data-testid="p-timezone-mismatch">
             {t('这台设备的系统时区是 {{zone}}，和上面选的不一致 —— 界面按上面选的显示。', {
               zone: browserZone,
+            })}
+          </p>
+        )}
+        {notice === 'unsupported' && (
+          <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="p-timezone-unsupported">
+            {t('这台设备不支持时区 {{zone}}，界面暂按系统时区 {{system}} 显示。', {
+              zone: me?.timezone,
+              system: effectiveZone,
             })}
           </p>
         )}
@@ -953,6 +968,15 @@ function SecurityPanel({ me }: { me?: CurrentUser }) {
         testId="profile-mfa"
       >
         <MfaBlock />
+      </Block>
+      {/* 通行密钥：不用密码、用指纹 / 面容 / PIN 登录。和二次验证挨着 —— 都是「这个号还靠什么守着」 */}
+      <Block
+        title={t('通行密钥')}
+        description={t('用这台设备的指纹、面容或 PIN 直接登录，不用输密码，也不用再输动态码。一个账号可以给每台设备各加一把。')}
+        icon={<IconFingerprint />}
+        testId="profile-passkey"
+      >
+        <PasskeyBlock />
       </Block>
       <SocialBlock />
       {/* 最近登录放最后：前两块是「我主动改什么」，这块是「有没有人动过我的号」，

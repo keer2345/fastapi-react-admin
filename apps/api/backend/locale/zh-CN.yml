@@ -146,6 +146,16 @@ error:
     setup_expired: 绑定已过期，请重新扫码
     setup_required: 请先完成二次验证的绑定
     swagger_unsupported: 这个账号开启了二次验证，请从登录页登录（Swagger 调试口做不了第二步）
+  passkey:
+    already_registered: 这把通行密钥已经添加过了
+    challenge_expired: 操作已过期，请重试
+    disabled: 系统没有开启通行密钥登录（管理员要先配置 PASSKEY_RP_ID 和 PASSKEY_ORIGINS）
+    invalid: 通行密钥无效，请换一把或用密码登录
+    not_found: 通行密钥不存在
+    reauth_failed: 当前密码不对，通行密钥没有添加
+    reauth_required: 这个账号还没有密码：先在个人中心「设置密码」里用第三方账号验证身份，再来添加通行密钥
+    register_failed: 通行密钥没能添加，请重试（要用当前网站的地址打开页面，并完成指纹 / 面容 / PIN 验证）
+    too_many: 最多只能添加 {max} 把通行密钥，请先删掉不用的
   notice:
     not_found: 通知公告不存在
     attachment_invalid: 附件不存在，或者你没有权限使用这个文件
@@ -178,6 +188,7 @@ error:
     auto_register_disabled: 这个 {source} 账号还没有绑定系统用户。请先用账号密码登录，再到个人中心绑定
     auto_register_role_missing: 第三方账号自动注册的默认角色未配置或不可用（{role}），请联系系统管理员
     binding_unsupported: 暂不支持 {source} 绑定
+    email_owner_bound_other: 这个邮箱对应的用户已经绑定了另一个 {source} 账号。请用那个账号登录，或先在个人中心解绑
     illegal_state_operation: 非法操作，OAuth2 状态信息无效
     last_login_unbind_forbidden: 这个账号还没有密码，解绑最后一个第三方账号之后就再也登不进来了。请先设置密码再解绑
     reauth_mismatch: 授权回来的 {source} 账号不是绑定在你名下的那一个，身份验证未通过
@@ -216,12 +227,14 @@ error:
     webhook_scope_missing: '订阅这些事件要先给应用授权「{scopes}」：{events}'
     webhook_url_invalid: 'Webhook 地址不可用：{reason}'
   password:
+    max_bytes: '密码不能超过 {max_bytes} 字节（UTF-8 编码，中文等非英文字符每个占 2–4 字节）'
     max_length: 密码长度不能超过 {max_length} 个字符
     min_length: 密码长度不能少于 {min_length} 个字符
     needs_digit: 密码必须包含数字
     needs_letter: 密码必须包含字母
     needs_special_char: 密码必须包含特殊字符（如：!@#$%）
     reused: 新密码不能与最近 {count} 次使用的密码相同
+    same_as_current: 新密码不能与当前密码相同
   plugin:
     already_installed: 此插件已安装
     archive_invalid_content: 插件压缩包内容非法
@@ -393,8 +406,7 @@ error:
     ai_fill_empty_image: 模型什么都没返回 —— 材料是图片，当前的模型可能看不了图，换一个支持图片的模型（如 VL 系列）再试
     ai_fill_failed: 'AI 没能填单，表单没有改动。原因：{reason}'
     ai_fill_file_too_large: 文件太大（最大 10 MB）
-    ai_no_plugin: 没有安装 AI 助手插件
-    ai_no_provider: 没有可用的模型供应商，先在「AI 助手 → 模型」里配一个
+    ai_no_provider: 管理员还没有配置模型，暂时用不了 AI 功能
     ai_model_timeout: 模型太久没有返回
     ai_design_failed: 'AI 没能生成可用的流程定义，你的设计没有改动。原因：{reason}'
     attachment_not_yours: 只能添加你自己上传的附件
@@ -711,6 +723,7 @@ login_event:
 success:
   login:
     mfa_success: 登录成功（二次验证）
+    passkey_success: 登录成功（通行密钥）
     oauth2_success: 登录成功（OAuth2）
     success: 登录成功
 
@@ -770,8 +783,9 @@ workflow:
   ai_review:
     dispatch_failed: 预审任务没能派发出去（任务队列不可用），可以稍后重试
     bad_output: 模型返回的内容不是约定的格式，这次预审作废
+    # 已不再产生（#511 起预审不经过 AI 插件），老的预审记录里还存着这个 key，别删
     no_ai_plugin: 没有安装 AI 助手插件，无法预审
-    no_provider: 没有可用的模型供应商，先在「AI 助手 → 模型」里配一个
+    no_provider: 管理员还没有配置模型，无法预审
     not_for_initiator: 预审结果只给审批人看
     retry_not_allowed: 只有失败或超时的预审可以重试
     model_timeout: 模型太久没有返回，这次预审作废

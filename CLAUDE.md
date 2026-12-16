@@ -52,7 +52,7 @@
 | 动构建注入 / 发版提示 / 错误页 | [`apps/web/AGENTS.md`](apps/web/AGENTS.md) |
 | **桌面端打包 / 发版 / 自动更新** | [`apps/desktop/AGENTS.md`](apps/desktop/AGENTS.md) |
 | **移动端 App / Expo / uniwind / Metro** | [`apps/mobile/AGENTS.md`](apps/mobile/AGENTS.md)（下面还按 `scripts/` · `src/app/` · `src/components/` · `e2e/` 拆了四份） |
-| **发到生产服务器 / 回滚** · 动闸门脚本 / 品牌图标 · **公开文档站 / SEO** | [`deploy/AGENTS.md`](deploy/AGENTS.md) · [`scripts/AGENTS.md`](scripts/AGENTS.md) · [`apps/docs/AGENTS.md`](apps/docs/AGENTS.md) |
+| **发到生产服务器 / 回滚** · 动闸门脚本 / 品牌图标 / **依赖覆盖（overrides）** · **公开文档站 / SEO** | [`deploy/AGENTS.md`](deploy/AGENTS.md) · [`scripts/AGENTS.md`](scripts/AGENTS.md) · [`apps/docs/AGENTS.md`](apps/docs/AGENTS.md) |
 | 写或跑前端 E2E | [`apps/web/e2e/AGENTS.md`](apps/web/e2e/AGENTS.md) |
 | 动菜单 / 权限 / 死链判定 | 硬纪律 6 + [`pages/menu/AGENTS.md`](packages/platform/src/pages/menu/AGENTS.md) |
 
@@ -340,7 +340,7 @@ turbo 会缓存 typecheck 的结果，而缓存命中时**打印的是上一次�
   才冒出来 `dashboard` 里一个未使用的变量
 
 所以**判断「类型过了」一律 `pnpm typecheck --force`**。日常开发跑不带 force
-的没问题（快），但凡要据此删代码或收工，必须 force 一遍。
+的没问题（快），但凡要据此删代码或收工，必须 force 一遍。`pnpm lint` 同理（实测整套命中缓存、回放旧日志）。
 
 ### 13. 闸门要用 `pnpm <task>` 跑，不要写 `--filter <某个包>`
 

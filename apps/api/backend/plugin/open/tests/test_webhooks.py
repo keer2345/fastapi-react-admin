@@ -79,6 +79,9 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[int]]:
         kicks.append(1)
 
     monkeypatch.setattr(event_service, 'kick', _kick)
+    # 重发接口走的是 webhook_service 自己 import 进来的那个名字：
+    # 只顶 event_service 的话，它照样去连 broker（#499 补测时发现）
+    monkeypatch.setattr(webhook_service_module, 'kick', _kick)
     monkeypatch.setattr(settings, 'OPEN_WEBHOOK_ALLOW_PRIVATE_NETWORK', True)
     started = timezone.now()
     yield kicks
@@ -220,6 +223,30 @@ class TestFanOut:
             assert deliveries_of(subscribed['hook']['id']) == []
         finally:
             run_db(lambda db: _hard_delete_dept(db, dept_id))
+
+    def test_scope_revoked_endpoint_can_still_be_disabled(
+        self, client: TestClient, token_headers: dict[str, str], subscribed: dict[str, Any]
+    ) -> None:
+        """#498：应用收回了 dept:read 之后，订阅 dept.* 的端点停用 / 改名不该被 scope 检查挡住；改回启用照旧要查"""
+        app, hook = subscribed['app'], subscribed['hook']
+        detail = client.get(f'/open-apps/{app["id"]}', headers=token_headers).json()['data']
+        body = {
+            k: detail[k]
+            for k in ('name', 'scopes', 'ip_whitelist', 'rate_per_minute', 'expire_time', 'status', 'remark')
+        }
+        res = client.put(f'/open-apps/{app["id"]}', headers=token_headers, json={**body, 'scopes': ['user:read']})
+        assert res.json()['code'] == 200
+        current = client.get(f'{HOOKS}/{hook["id"]}', headers=token_headers).json()['data']
+        hook_body = {k: current[k] for k in ('name', 'url', 'events', 'remark')}
+
+        def put(**changes: Any) -> dict[str, Any]:
+            return client.put(f'{HOOKS}/{hook["id"]}', headers=token_headers, json={**hook_body, **changes}).json()
+
+        res = put(status=0, name=f'{CODE_PREFIX}停用')
+        assert res['code'] == 200, res
+        assert (hook_row(hook['id']).status, hook_row(hook['id']).name) == (0, f'{CODE_PREFIX}停用')
+        res = put(status=1)
+        assert res['code'] == 400, res
 
     def test_disabled_endpoint_gets_nothing(
         self, client: TestClient, token_headers: dict[str, str], subscribed: dict[str, Any]
@@ -489,6 +516,45 @@ class TestOutcomes:
             assert (row.status, row.attempts) == ('pending', 0)
         finally:
             run_db(lambda db: _hard_delete_dept(db, dept_id))
+
+    def test_bulk_resend_only_takes_exhausted_ones_after_since(
+        self, client: TestClient, token_headers: dict[str, str], subscribed: dict[str, Any], kicks: list[int]
+    ) -> None:
+        """`POST /open-webhooks/{pk}/resend`（端点修好之后批量恢复，#499 补的）：
+        只动「since 之后产生、已放弃」的那几条 —— 更早放弃的、还在排队的都不能碰（排队的再改一次就发两遍）"""
+        hook_id = subscribed['hook']['id']
+        dept_ids = [create_dept(client, token_headers, f'B{i}') for i in range(3)]
+        try:
+            old, recent, queued = (row.id for row in deliveries_of(hook_id))
+            now = timezone.now()
+
+            async def _arrange(db: Any) -> None:
+                exhausted = {'status': 'exhausted', 'attempts': 5}
+                await db.execute(
+                    update(OpenWebhookDelivery)
+                    .where(OpenWebhookDelivery.id == old)
+                    .values(**exhausted, created_time=now - timedelta(hours=2))
+                )
+                await db.execute(
+                    update(OpenWebhookDelivery).where(OpenWebhookDelivery.id == recent).values(**exhausted)
+                )
+
+            run_db(_arrange)
+            since = (now - timedelta(hours=1)).isoformat()
+            before = len(kicks)  # 建部门那几下也会踢
+            res = client.post(f'{HOOKS}/{hook_id}/resend', headers=token_headers, json={'since': since}).json()
+            assert (res['code'], res['data']) == (200, {'count': 1}), res
+            rows = {row.id: (row.status, row.attempts) for row in deliveries_of(hook_id)}
+            assert rows == {old: ('exhausted', 5), recent: ('pending', 0), queued: ('pending', 0)}
+            assert len(kicks) == before + 1, '改回待发之后要踢一下 worker，否则要等下一轮轮询'
+
+            # 没有可恢复的：照样 200、条数 0、不踢
+            again = client.post(f'{HOOKS}/{hook_id}/resend', headers=token_headers, json={'since': since}).json()
+            assert (again['code'], again['data']) == (200, {'count': 0})
+            assert len(kicks) == before + 1, '没有可恢复的就不用踢'
+        finally:
+            for dept_id in dept_ids:
+                run_db(lambda db, dept_id=dept_id: _hard_delete_dept(db, dept_id))
 
 
 # ── 拖住 worker 的接收端（#307）──────────────────────────────────────────────
@@ -991,6 +1057,38 @@ class TestSsrf:
         ).json()
         assert res['code'] == 400 and 'blocked_address' in res['msg']
 
+    def test_an_endpoint_whose_domain_is_gone_can_still_be_disabled_and_renamed(
+        self, client: TestClient, token_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """#498：对方域名下线（NXDOMAIN）之后，停用 / 改名原来被 400 `dns_failed` 拒 —— 界面上启停只有这一条路。
+        地址变了、从停用改回启用时照旧要查"""
+        app = create_app(client, token_headers)
+        hook = create_hook(client, token_headers, app['id'], url='https://hooks.example.test/x')
+
+        async def _nxdomain(host: str, port: int) -> list[str]:  # ruff: ignore[unused-async]
+            raise OSError(f'[Errno -2] Name or service not known: {host}')
+
+        monkeypatch.setattr(webhook_delivery, '_resolve', _nxdomain)
+        current = client.get(f'{HOOKS}/{hook["id"]}', headers=token_headers).json()['data']
+        body = {k: current[k] for k in ('name', 'url', 'events', 'remark')}
+
+        def put(**changes: Any) -> dict[str, Any]:
+            return client.put(f'{HOOKS}/{hook["id"]}', headers=token_headers, json={**body, **changes}).json()
+
+        res = put(status=0)
+        assert res['code'] == 200, res
+        assert hook_row(hook['id']).status == 0
+        res = put(status=0, name=f'{CODE_PREFIX}改名')
+        assert res['code'] == 200, res
+        assert hook_row(hook['id']).name == f'{CODE_PREFIX}改名'
+
+        # 照旧要查的两种：改回启用 · 换地址
+        res = put(status=1)
+        assert res['code'] == 400 and 'dns_failed' in res['msg'], res
+        res = put(status=0, url='https://other.example.test/x')
+        assert res['code'] == 400 and 'dns_failed' in res['msg'], res
+        assert (hook_row(hook['id']).status, hook_row(hook['id']).url) == (0, 'https://hooks.example.test/x')
+
     @pytest.mark.parametrize('host', ['a..b.example.test', 'a' * 64 + '.example.test'])
     def test_hostnames_dns_cannot_encode_are_refused_not_raised(
         self, client: TestClient, monkeypatch: pytest.MonkeyPatch, host: str
@@ -1074,6 +1172,36 @@ class TestUnsendableUrl:
         finally:
             for pk in dept_ids:
                 run_db(lambda db, pk=pk: _hard_delete_dept(db, pk))
+
+
+def test_failing_endpoints_are_delivered_after_healthy_ones(
+    client: TestClient,
+    token_headers: dict[str, str],
+    subscribed: dict[str, Any],
+    receiver: Receiver,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#473：最近失败过的端点即使投递行 id 更小也排在正常端点之后 —— 真查询（外连接端点表、按连续失败分两遍）"""
+    hooks = [subscribed['hook']['id'], create_hook(client, token_headers, subscribed['app']['id'])['id']]
+    dept_id = create_dept(client, token_headers, 'H')
+    # 让 id 更小的那一行所属的端点「失败过」：按 id 排的话它在前，这条测试才区分得开新旧两种顺序
+    (failing_hook, failing_row), (_, healthy_row) = sorted(
+        ((h, deliveries_of(h)[0]) for h in hooks), key=lambda pair: pair[1].id
+    )
+    set_hook(failing_hook, consecutive_failures=3)
+    order: list[int] = []
+    real_deliver_one = webhook_delivery.deliver_one
+
+    async def _deliver_one(pk: int, **kwargs: Any) -> Any:
+        order.append(pk)
+        return await real_deliver_one(pk, **kwargs)
+
+    monkeypatch.setattr(webhook_delivery, 'deliver_one', _deliver_one)
+    try:
+        client.portal.call(webhook_delivery.deliver_pending)
+        assert order == [healthy_row.id, failing_row.id]
+    finally:
+        run_db(lambda db: _hard_delete_dept(db, dept_id))
 
 
 def test_deliver_pending_survives_a_row_that_raises_before_sending(

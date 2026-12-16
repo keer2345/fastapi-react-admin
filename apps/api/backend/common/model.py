@@ -1,4 +1,5 @@
 from datetime import datetime
+from datetime import timezone as dt_timezone
 from typing import Annotated
 
 from sqlalchemy import BigInteger, DateTime, String, Text, TypeDecorator, Unicode
@@ -142,15 +143,26 @@ class TimeZone(TypeDecorator[datetime]):
             # 时刻再转成 +08:00，静静地被加了 8 小时。naive 值本来就该被理解成
             # 「已经是应用时区的墙钟时间」，只需要补时区标记，不需要换算。
             value = value.replace(tzinfo=timezone.tz_info)
-        elif value is not None and value.utcoffset() != timezone.now().utcoffset():
-            # 夏令时不用另外处理：astimezone 按「那个时刻」查规则，冬天的值夏天写入也还是同一时刻、
-            # 带当时的偏移。唯一缺口是 MySQL 秋季回拨那一小时（DATETIME 不存偏移），见 tests/test_timezone_dst.py
+        elif value is not None:
+            # 带时区的值一律换算到应用时区（astimezone 幂等，同一个时刻换算后还是它）。
+            # 🔴 不能只在「偏移和**现在**不一样」时才换算（#472）：MySQL 的 DATETIME 只存墙上时间，
+            # 读回来按应用时区补偏移。
+            # 应用时区当前偏移恰好等于值的偏移时（伦敦冬季 = 0，而前端一律发 `…Z`），夏令时区间里的 UTC 值不换算就按
+            # UTC 墙上时间落库、读回来当成当地夏令时，早一小时。PostgreSQL / SQL Server 存的是带偏移的时刻，不受影响。
+            # 夏令时本身不用另外处理：astimezone 按「那个时刻」查规则，冬天的值夏天写入也还是同一时刻、带当时的偏移。
+            # 唯一缺口是 MySQL 秋季回拨那一小时（DATETIME 不存偏移），见 tests/test_timezone_dst.py
             value = timezone.from_datetime(value)
         return value
 
     def process_result_value(self, value: datetime | None, dialect) -> datetime | None:  # ruff:ignore[missing-type-function-argument]
         if value is not None and value.tzinfo is None:
+            # 只有不存偏移的 MySQL 走这里：墙上时间按应用时区解释，再**定成那一刻的固定偏移**。
+            # 🔴 不能直接留着 ZoneInfo：同一个 ZoneInfo 的两个 datetime 相加减、比大小都按**墙上时间**算，不看偏移，
+            # 跨夏令时差一小时（`created_time + timedelta(hours=24)` 的审批超时实际是 23 / 25 小时）。
+            # PostgreSQL / SQL Server 的驱动读回来本来就是固定偏移，这样三个方言的读回值是同一种东西
+            # （时区体检 2026-12-07）
             value = value.replace(tzinfo=timezone.tz_info)
+            value = value.astimezone(dt_timezone(value.utcoffset()))
         return value
 
 

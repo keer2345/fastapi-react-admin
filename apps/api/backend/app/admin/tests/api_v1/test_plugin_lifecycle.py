@@ -16,6 +16,7 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -309,6 +310,24 @@ def test_startup_marks_dependents_of_a_disabled_plugin_disabled(tree: Path) -> N
     assert [_status(n) for n in ('base', 'child', 'grandchild', 'other')] == ['0', '0', '0', '1']
 
 
+def test_capability_plugin_takes_part_in_dependency_resolution(tree: Path) -> None:
+    """#498：能力型插件（没有 `[app]` / `[api]`）过得了校验，但 `parse_plugin_config` 原来只收扩展级 / 应用级 ——
+    别的插件 `depends_on` 它时启动抛「依赖的插件不存在」，它自己的 hooks 也不注册（hooks 按这份清单走）"""
+    _full_plugin(tree, 'user', depends_on=['cap'])
+    (tree / 'cap').mkdir()
+    (tree / 'cap' / '__init__.py').write_text('', encoding='utf-8')
+    (tree / 'cap' / 'plugin.toml').write_text(
+        '[plugin]\nsummary = "x"\nversion = "0.0.1"\ndescription = "x"\nauthor = "x"\ntags = ["other"]\n',
+        encoding='utf-8',
+    )
+    _status('cap', '1')
+    _status('user', '1')
+    ordered = core.get_ordered_enabled_plugins()
+    assert [p.name for p in ordered] == ['cap', 'user']
+    cap = ordered[0]
+    assert (cap.api, cap.routers) == (None, None), '能力型没有路由，路由注入那两个循环要跳过它'
+
+
 def test_git_install_does_not_delete_a_plugin_installed_while_waiting_for_the_lock(
     client: TestClient, tree: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -383,3 +402,45 @@ def test_reinstall_drops_the_comment_of_a_skipped_key(
     env = (tree.parent / '.env').read_text(encoding='utf-8')
     assert '真密钥' not in env, f'跳过的键的注释留在末尾、压在别的键上：{env!r}'
     assert '# 新键\nNEW_KEY=1' in env
+
+
+# ---------- 经接口安装（`POST /sys/plugins`，#499 补的：上面都直接调 installer，接口本身没被打到过） ----------
+
+
+def _upload(client: TestClient, headers: dict[str, str], path: Path) -> Any:
+    with path.open('rb') as fh:
+        return client.post(
+            '/sys/plugins',
+            headers=headers,
+            params={'type': 'zip'},
+            files={'file': (path.name, fh, 'application/zip')},
+        )
+
+
+def test_install_endpoint_installs_a_zip_in_dev(
+    client: TestClient, token_headers: dict[str, str], tree: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def ok(_plugin: str | None = None) -> None:  # ruff: ignore[unused-async]
+        return None
+
+    monkeypatch.setattr(installer, 'install_requirements_async', ok)
+    res = _upload(client, token_headers, Path(_zip(tree.parent, 'demo')))
+    assert (res.status_code, res.json()['code']) == (200, 200), res.text
+    assert 'demo' in res.json()['msg'], '安装成功的提示要说出插件名'
+    assert (tree / 'demo' / 'plugin.toml').is_file(), '接口说成功了，插件目录却没解出来'
+    assert 'NEW_KEY=1' in (tree.parent / '.env').read_text(encoding='utf-8'), '.env.example 里的新键没追加进 .env'
+
+
+def test_install_endpoint_refuses_outside_dev_and_without_a_file(
+    client: TestClient, token_headers: dict[str, str], tree: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """生产环境不许从界面装插件（装进去的是任意代码）；zip 类型不带文件要说清楚，不能 500"""
+    monkeypatch.setattr(settings, 'ENVIRONMENT', 'prod')
+    res = _upload(client, token_headers, Path(_zip(tree.parent, 'demo')))
+    assert res.status_code == 400, res.text
+    assert not (tree / 'demo').exists()
+    assert (tree.parent / '.env').read_text(encoding='utf-8') == ENV
+
+    monkeypatch.setattr(settings, 'ENVIRONMENT', 'dev')
+    res = client.post('/sys/plugins', headers=token_headers, params={'type': 'zip'})
+    assert res.status_code == 400, res.text

@@ -14,6 +14,8 @@
 - 会话 24 小时没有动静就过期（每传一片续一次期）；过期会话留下的分片由 `maintenance.purge_stale_multipart` 清掉
 """
 
+import asyncio
+import contextlib
 import dataclasses
 import hashlib
 import json
@@ -21,9 +23,12 @@ import math
 import re
 import uuid
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
+from redis.asyncio.lock import Lock
+from redis.exceptions import LockNotOwnedError
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.admin.crud.crud_file import file_dao
@@ -105,6 +110,44 @@ def _parts_key(upload_id: str) -> str:
 
 def _lock_key(upload_id: str) -> str:
     return f'{settings.FILE_MULTIPART_REDIS_PREFIX}:{upload_id}:lock'
+
+
+#: 合并锁的 TTL 和续期间隔：进程崩在合并途中时，锁最多这么久就自动放开
+_LOCK_TTL = 60
+_LOCK_RENEW_EVERY = _LOCK_TTL / 3
+#: 续期的总上限。合并卡死在一个永不返回的 await 上（NAS 挂载卡住、存储一直挂着）时，事件循环照转、续期照续，
+#: 锁就永远不放、用户一直 409；到上限就不再续，锁 TTL 后自然放开（原来固定 600 秒，这里给大文件留足余量）
+_LOCK_MAX_HOLD = 30 * 60
+
+
+async def _keep_lock(lock: Lock, upload_id: str) -> None:
+    """合并期间给锁续期，直到被取消。
+
+    🔴 只有「锁已经不是自己的了」（`LockNotOwnedError`）才停；Redis 抖一下（连接错误 / 超时）记一条、下一轮接着续 ——
+    60 秒 TTL、每 20 秒续一次，能扛两次失败。原来只接 `LockError`：一次网络抖动续期就此停掉，
+    而这个异常还会从 `finally` 的 `await keeper` 冒出去，把一次成功的合并变成 500、
+    挡住后面的 `release()`（PR #508 评审实测）
+    """
+    held = 0.0
+    while held < _LOCK_MAX_HOLD:
+        await asyncio.sleep(_LOCK_RENEW_EVERY)
+        held += _LOCK_RENEW_EVERY
+        try:
+            await lock.reacquire()
+        except LockNotOwnedError as e:
+            log.warning(f'分片合并 {upload_id} 的锁已经不是自己的了（可能过期被别人拿走），停止续期：{e}')
+            return
+        except Exception as e:
+            log.warning(f'分片合并 {upload_id} 的锁续期失败，下一轮再试：{e!r}')
+    log.error(f'分片合并 {upload_id} 已持锁 {_LOCK_MAX_HOLD} 秒仍未结束，停止续期（锁 {_LOCK_TTL} 秒后自然放开）')
+
+
+async def _stop_keeper(keeper: asyncio.Task[None]) -> None:
+    """取消续期任务并等它收尾。不把它的异常抛出去，也不吞掉**外层**请求的取消（`asyncio.wait` 不传播取消）"""
+    keeper.cancel()
+    await asyncio.wait([keeper])
+    if not keeper.cancelled() and keeper.exception() is not None:
+        log.warning(f'分片合并锁的续期任务异常结束：{keeper.exception()!r}')
 
 
 class MultipartService:
@@ -288,16 +331,50 @@ class MultipartService:
         # 🔴 complete 时再校验一次：init 之后管理员可能调低了上限 / 收紧了白名单
         file_type = verify_upload(session.name, session.size, public=session.public)
 
-        # 两个请求同时 complete（双击、网络重试）只让一个去拼：另一个拼出来的是第二份对象和第二条记录
-        if not await redis_client.set(_lock_key(upload_id), '1', nx=True, ex=600):
+        # 两个请求同时 complete（双击、网络重试）只让一个去拼：另一个拼出来的是第二份对象和第二条记录。
+        # 🔴 锁要在合并期间续期（#493）：原来固定 ex=600，大文件拼超过 10 分钟锁就过期，客户端超时重试能再进来拼一份，
+        # 两边都查不到对方没提交的记录 —— 落两份对象、两条记录。带令牌的锁 + 后台续期：进程崩了最多 TTL 秒就自动放开，
+        # 只有持锁的这个请求续得了、放得了（别人的锁不会被这里的 finally 误删）
+        lock = redis_client.lock(_lock_key(upload_id), timeout=_LOCK_TTL)
+        if not await lock.acquire(blocking=False):
             raise errors.ConflictError(msg=t('error.file.upload_finalizing'))
+        keeper = asyncio.create_task(_keep_lock(lock, upload_id))
         try:
-            return await MultipartService._assemble(db, session, file_type.value, user_id)
+            record, discard = await MultipartService._assemble(db, session, file_type.value, user_id)
+            # 🔴 先提交、再删分片和会话（#493）：反过来的话提交失败（连接抖动、死锁牺牲）时记录回滚了，
+            # 会话和分片却已经没了 —— 重试 complete 只能拿到 404。和 #394 修的「先动对象、后提交」同一个形状。
+            # 路由因此用 `CurrentSession`，事务在这里收。
+            try:
+                await db.commit()
+            except Exception:
+                # 合并出来的新对象没有记录认领就删掉（重试会按新文件名再拼一份）。🔴 但提交结果可能是**不确定**的：
+                # COMMIT 在库里生效了、应答丢在路上，这里照样拿到异常。那时删对象就是「记录指向空文件」，
+                # 比留一个孤儿糟得多（`storage_ops.delete_object` 的原则）—— 所以用新会话确认记录真不在才删。
+                # 先回滚再确认：SQL Server 默认读已提交且锁等待无上限，事务还开着（提交前的钩子 / 最后一次 flush 出错）
+                # 时另一条连接读这一行会被自己没放的行锁挡住，请求卡死。pk 要先取 —— 回滚会把新对象移出会话。
+                # rollback 自己的异常吞掉（连接已断时它也会抛），不能盖掉原异常
+                pk = record.id
+                with contextlib.suppress(Exception):
+                    await db.rollback()
+                if discard is not None and not await MultipartService._committed(db, pk):
+                    await discard()
+                raise
+            # 清理放在锁里：先放锁的话，双击 / 重试的第二个请求能进来读正在被删的分片，拿到一个误导的「上传失败」
+            await MultipartService._drop(await MultipartService._parts_target(db, session.storage_id), session)
         finally:
-            await redis_client.delete(_lock_key(upload_id))
+            try:
+                await _stop_keeper(keeper)
+            finally:
+                with contextlib.suppress(Exception):
+                    # 只放自己的锁（令牌对不上抛 LockNotOwnedError）；Redis 连不上也不能盖掉合并本身的结果 / 异常
+                    await lock.release()
+        return record
 
     @staticmethod
-    async def _assemble(db: AsyncSession, session: MultipartSession, file_type: str, user_id: int) -> File:
+    async def _assemble(
+        db: AsyncSession, session: MultipartSession, file_type: str, user_id: int
+    ) -> tuple[File, Callable[[], Awaitable[None]] | None]:
+        """拼出最终对象并建记录（不提交）。第二项：提交失败时删掉新对象的回调；命中秒传时为 None"""
         parts_target = await MultipartService._parts_target(db, session.storage_id)
         final_target = await MultipartService._final_target(db, session)
         stored = build_stored_name(session.name)
@@ -333,8 +410,12 @@ class MultipartService:
         )
         if existing:
             await delete_object(final_target, relative)
-            record = existing
-        else:
+            return existing, None
+
+        async def discard() -> None:
+            await delete_object(final_target, relative)
+
+        try:
             record = await file_dao.create(
                 db,
                 {
@@ -351,8 +432,23 @@ class MultipartService:
                     'created_by': user_id,
                 },
             )
-        await MultipartService._drop(parts_target, session)
-        return record
+        except Exception:
+            await discard()
+            raise
+        return record, discard
+
+    @staticmethod
+    async def _committed(db: AsyncSession, pk: int) -> bool:
+        """提交报错之后，记录到底落没落库。查不出结论就当落了（宁可留孤儿对象）"""
+        try:
+            async with AsyncSession(db.bind) as fresh:
+                if fresh.bind.dialect.name == 'mssql':
+                    # 兜底：万一还有别人的未提交写挡着，3 秒后报错 → 按「已落库」保留对象，而不是无限等
+                    await fresh.execute(text('SET LOCK_TIMEOUT 3000'))
+                return await fresh.get(File, pk) is not None
+        except Exception as e:
+            log.warning(f'确认分片合并记录 {pk} 是否已提交失败，保留合并出的对象：{e}')
+            return True
 
     @staticmethod
     async def _drop(parts_target: StorageTarget, session: MultipartSession) -> None:

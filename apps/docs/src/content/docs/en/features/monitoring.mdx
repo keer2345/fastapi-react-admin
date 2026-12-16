@@ -1,5 +1,5 @@
 ---
-title: Monitoring and health checks
+title: Monitoring
 description: Server monitoring (CPU, memory, disks, the process) and Redis monitoring (memory, keys, ops/s, command stats) show the present only and store no history; one unauthenticated health-check URL reports the API, database, Redis, scheduler and worker, 200 when all are fine and 503 otherwise.
 sidebar:
   order: 2
@@ -7,12 +7,21 @@ sidebar:
 
 import shot from '../../../../../../../docs/screenshots/monitor-redis.png'
 import ProductShot from '../../../../components/ProductShot.astro'
+import DiagramFlow from '../../../../components/DiagramFlow.astro'
+import { flows } from '../../../../data/flows'
 
-The admin ships two monitoring pages. **Server** shows the CPU, memory and disks of the machine running the backend, and the backend process itself, right now. **Redis** shows memory, key count, operations per second, clients and the busiest commands. Both show **the present only**: the trend lines are the few dozen samples taken since you opened the page, and nothing is stored. External monitoring uses a different address, `/api/health/status`, which needs no sign-in and reports in one response whether the API, database, Redis, scheduler (beat) and worker are healthy.
+There are two ways to see whether the system is healthy. **The monitoring pages** are for people — the server's CPU, memory and disks, Redis memory and operations per second — and show only the present moment. **The health endpoint** `/api/health/status` is for external monitoring: no sign-in, and one call reports whether the API, database, Redis, scheduler and background worker are up — 200 when all are fine, 503 when any is not.
+
+This page first runs a health check and deliberately stops a process to see how it's reported, then explains where the background heartbeats come from, then the two monitoring pages and common problems.
+
+<details>
+<summary>Show Redis monitoring</summary>
 
 <ProductShot src={shot} alt="Redis monitoring" url="localhost:8888/monitor/redis" />
 
-## Where is it in the UI?
+</details>
+
+## UI entry points
 
 | Screen | Path | Who |
 |---|---|---|
@@ -24,7 +33,28 @@ The admin ships two monitoring pages. **Server** shows the CPU, memory and disks
 
 Monitoring pages and endpoints are guarded by **superuser**, with no permission codes: granting these menus to an ordinary role does not let it open them.
 
-## What do the two monitoring pages show?
+## Quick start
+
+With everything running locally under `pnpm dev`, about five minutes:
+
+1. Open `http://127.0.0.1:8088/api/health/status`: 200, with `api`, `database`, `redis`, `scheduler` and `worker` all `ok` under `services`, plus the version and commit at the end.
+2. Stop the worker, wait three minutes and refresh: `worker` turns `stale` and the whole response becomes 503. In production `docker stop` the worker container; locally on macOS / Windows the worker and beat are separate processes, so stop the worker one. ⚠️ On Linux `pnpm dev` embeds beat in the worker (`-B`), so stopping it stops beat too — you'll see `scheduler` go `stale` and `worker` go `unknown`.
+3. Start the worker again; it's back to 200 within a minute.
+4. As a superuser open **Monitoring → Redis**, set refresh to 5 seconds and watch the ops/s trend grow.
+
+For external monitoring (Uptime Kuma, a cloud monitor…), probe this URL and judge by status code — see [Deploying to a server](/en/getting-started/deployment/#external-monitoring).
+
+## Heartbeats
+
+The database and Redis are pinged on the spot; the scheduler and the worker have no port to probe, so they write heartbeats themselves:
+
+<DiagramFlow {...flows.health.en} />
+
+- **180 seconds before it's a failure**: three cycles by default, so a missed tick during a restart or deploy doesn't raise a false alarm.
+- **Only components you operate**: broken mail, object storage, third-party sign-in or AI providers never make it 503 — check their own delivery records and call logs.
+- **No details leak**: on failure only the exception's type name is given, never its message, so anonymous callers don't see connection strings.
+
+## The two monitoring pages
 
 **Server**:
 
@@ -47,7 +77,7 @@ Monitoring pages and endpoints are guarded by **superuser**, with no permission 
 
 Trend lines keep at most 40 points and vanish when the page closes. These pages answer "how is it right now"; they are not a monitoring system. For history and alerts, use a dedicated system such as Prometheus, Zabbix or your cloud's monitoring.
 
-## What does the health check return?
+## Health check endpoint
 
 `GET /api/health/status` needs no sign-in, is not rate-limited and is not recorded in the operation log. It checks five things concurrently:
 
@@ -65,11 +95,42 @@ A heartbeat older than 180 seconds is `stale`, one never written is `missing`, a
 
 The body ends with `version` and `commit` (a 7-character commit hash), so you can tell which release is live; they never affect the 200 / 503 result, and `commit` is `null` when no commit was baked into the image. The frontend's own copy is in `/version.json`, and after signing in, **Help → About** in the top bar shows both side by side and flags a mismatch.
 
-Which address external monitoring should probe, and why not `/healthz`, is in [Deploying to a server](/en/getting-started/deployment/#what-should-external-monitoring-check). Container orchestration uses a separate `/health/ready` that checks only the database and Redis.
+Which address external monitoring should probe, and why not `/healthz`, is in [Deployment](/en/getting-started/deployment/#external-monitoring). Container orchestration uses a separate `/health/ready` that checks only the database and Redis.
 
 The dashboard's **Service status** card reads the same checks, plus how many sessions are online on web, desktop and mobile; it does not poll, and re-opening it within 20 seconds uses the cached result.
 
-## Which settings are there?
+## Troubleshooting
+
+### Health check stays 503
+
+See which item isn't `ok`:
+
+| Status | Meaning | Check first |
+|---|---|---|
+| `database` / `redis` is `error` | Can't connect | The database / Redis process and network; the `error` field holds the exception type |
+| `scheduler` is `missing` or `stale` | Beat isn't running, or is stuck | Logs of the beat process / `fba_beat` container |
+| `worker` is `stale` | The worker isn't running, or hasn't handled a heartbeat for 3 minutes | Worker logs; whether another project is stealing the queue (see [Scheduler](/en/features/scheduler/#job-didnt-run-on-time)) |
+| `worker` is `unknown` | The scheduler itself is failing, so the worker can't be judged | Fix the scheduler first |
+
+### Returns unavailable
+
+Symptom: 503 with `{"status":"unavailable"}`.
+
+Cause: nginx answered — the backend process can't be reached at all (not started, crashed, restarting). Check the api container's logs.
+
+### Admins can't open monitoring
+
+Server and Redis monitoring are superuser-only, with no permission code; granting the menus to a role doesn't open them.
+
+### Redis key count looks low
+
+The key count is **the current database only** (`DBSIZE`); keys in other databases on the same Redis aren't counted.
+
+### Server page shows the container
+
+It shows the machine or container running the backend API, not where the database or Redis run; inside a container, CPU and memory are what the container sees.
+
+## Settings
 
 All in `.env`; restart the backend after changing:
 
@@ -80,24 +141,24 @@ All in `.env`; restart the backend after changing:
 
 The monitoring pages' refresh interval is chosen on the page and needs no configuration.
 
-## What it does not do
+## Limitations
 
 - Server monitoring describes **the machine (or container) running the backend API**, not the ones running the database or Redis. The IP is the local address used for an outgoing UDP connection, falling back to `127.0.0.1`.
 - No history, no alerts.
 - If beat is stuck while its loop keeps turning, the scheduler heartbeat may still be written and the health check won't notice.
 - The two monitoring pages have no backend or E2E tests; the health check does.
 
-## Where is the code?
+## Source code
 
 - Monitoring endpoints: [`api/v1/monitor/server.py`](https://github.com/yile2020/fastapi-react-admin/blob/main/apps/api/backend/app/admin/api/v1/monitor/server.py) · [`redis.py`](https://github.com/yile2020/fastapi-react-admin/blob/main/apps/api/backend/app/admin/api/v1/monitor/redis.py)
 - Health check: [`core/registrar.py`](https://github.com/yile2020/fastapi-react-admin/blob/main/apps/api/backend/core/registrar.py) · scheduler heartbeat in `tick` of [`app/task/utils/schedulers.py`](https://github.com/yile2020/fastapi-react-admin/blob/main/apps/api/backend/app/task/utils/schedulers.py) · worker heartbeat task [`tasks/health/`](https://github.com/yile2020/fastapi-react-admin/tree/main/apps/api/backend/app/task/tasks/health) · nginx fallback [`apps/web/nginx.conf`](https://github.com/yile2020/fastapi-react-admin/blob/main/apps/web/nginx.conf)
 - Frontend: [`pages/monitor-server/`](https://github.com/yile2020/fastapi-react-admin/tree/main/packages/platform/src/pages/monitor-server) · [`pages/monitor-redis/`](https://github.com/yile2020/fastapi-react-admin/tree/main/packages/platform/src/pages/monitor-redis) · shared refresh and trends [`_shared/monitor.tsx`](https://github.com/yile2020/fastapi-react-admin/blob/main/packages/platform/src/pages/_shared/monitor.tsx) · dashboard card [`dashboard/cards/services.tsx`](https://github.com/yile2020/fastapi-react-admin/blob/main/packages/platform/src/pages/dashboard/cards/services.tsx)
 
-## How is it tested?
+## Tests
 
 - [`security/test_health.py`](https://github.com/yile2020/fastapi-react-admin/blob/main/apps/api/backend/app/admin/tests/security/test_health.py) (23 tests): no token needed; a down scheduler makes the worker `unknown`; worker start-up leaves no connection bound to a throwaway event loop; and more.
 - E2E covers only the dashboard's Service status card (five rows plus a summary, [`dashboard-personalize.spec.ts`](https://github.com/yile2020/fastapi-react-admin/blob/main/apps/web/e2e/tests/dashboard-personalize.spec.ts)).
 
-## Try it on the demo
+## Try the demo
 
 On the [live demo](https://fra.wubunan.com/sign-in) (`admin` / `123456`), open Monitoring → Redis, set refresh to 5 seconds and watch the ops/s trend grow; switch to another tab and back, and there are no samples for the time you were away. Open `https://fra.wubunan.com/api/health/status` directly in the browser for the health check.

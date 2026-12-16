@@ -40,6 +40,50 @@ const day = (panel: Locator, n: number) =>
 
 const valueOf = async (tab: Locator) => JSON.parse((await tab.getByTestId("dt-demo-value").textContent()) ?? "null")
 
+/**
+ * 「今天 / 本月 / 今年」的期望值要按**显示时区**算 —— #474 之后组件就是这么取的。
+ * 显示时区是账号设置（种子里 admin 是 Asia/Shanghai），CI 机器却是 UTC：用测试进程本地的 `new Date()` 算期望，
+ * UTC 16:00–24:00 之间（北京已经是第二天）必红，白天跑又全绿。所以整份文件把 `/me` 下发的显示时区钉成 `PINNED_TZ`，
+ * 期望值也按它算，和账号设置、跑测试的机器都无关；#474 那一组在自己的 `beforeEach` 里再钉一个更远的（后注册的路由先生效）。
+ */
+const PINNED_TZ = "Asia/Shanghai"
+
+async function pinDisplayTimeZone(page: Page, timeZone: string) {
+  await page.route("**/api/v1/sys/users/me", async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    await route.fulfill({ response, json: { ...body, data: { ...body.data, timezone: timeZone } } })
+  })
+}
+
+test.beforeEach(async ({ authedPage: page }) => {
+  await pinDisplayTimeZone(page, PINNED_TZ)
+})
+
+/** 某个时区里此刻的年月日 / 当天第几分钟（测试进程算，和浏览器无关） */
+const wallIn = (timeZone: string, at = Date.now()) => {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+      .formatToParts(at)
+      .map((x) => [x.type, x.value])
+  )
+  return {
+    date: `${p.year}-${p.month}-${p.day}`,
+    year: Number(p.year),
+    month: Number(p.month),
+    day: Number(p.day),
+    minutes: (Number(p.hour) % 24) * 60 + Number(p.minute),
+  }
+}
+
 test.describe("日期选择 · 表头与跳转（#264 #265）", () => {
   test("浏览器为英文时日历仍跟随界面语言，切换后无需刷新", async ({ authedPage: page }) => {
     const tab = await openDemo(page, "calendar")
@@ -47,7 +91,7 @@ test.describe("日期选择 · 表头与跳转（#264 #265）", () => {
     const documentId = await page.evaluate(() => performance.timeOrigin)
     await page.getByTestId("user-menu").click()
     await page.getByTestId("lang-en-US").click()
-    await expect(cal.getByTestId("calendar-month")).toHaveText(new Intl.DateTimeFormat("en-US", { month: "short" }).format(new Date()))
+    await expect(cal.getByTestId("calendar-month")).toHaveText(new Intl.DateTimeFormat("en-US", { month: "short", timeZone: PINNED_TZ }).format(Date.now()))
     await expect(cal.locator("thead th").first()).toHaveText("Su")
     await expect(cal.getByRole("button", { name: "Next month", exact: true })).toBeVisible()
     await cal.getByTestId("calendar-month").click()
@@ -78,14 +122,14 @@ test.describe("日期选择 · 表头与跳转（#264 #265）", () => {
   test("🔴 中文表头是「2026年 11月」、周一开头；3 次点击跳到 3 年前的 3 月", async ({ authedPage: page }) => {
     const tab = await openDemo(page, "calendar")
     const cal = tab.locator('[data-slot="calendar"]')
-    const now = new Date()
+    const now = wallIn(PINNED_TZ)
 
-    await expect(cal.getByTestId("calendar-year")).toHaveText(`${now.getFullYear()}年`)
-    await expect(cal.getByTestId("calendar-month")).toHaveText(`${now.getMonth() + 1}月`)
+    await expect(cal.getByTestId("calendar-year")).toHaveText(`${now.year}年`)
+    await expect(cal.getByTestId("calendar-month")).toHaveText(`${now.month}月`)
     // zhCN 的 weekStartsOn 是 1：第一列是「一」，不是英文的 Su
     await expect(cal.locator("thead th").first()).toHaveText("一")
 
-    const target = now.getFullYear() - 3
+    const target = now.year - 3
     await cal.getByTestId("calendar-year").click() // 1
     const yearCell = cal.getByTestId("calendar-year-panel").locator(`[data-cell="${target}"]`)
     // 年面板是「上个十年最后一年 + 十年 + 下个十年第一年」：个位 ≤ 1 的年份往回 3 年会落在面板外，要先翻一页
@@ -110,7 +154,9 @@ test.describe("日期选择 · 表头与跳转（#264 #265）", () => {
       await expect(next).toBeEnabled()
       await next.click()
     }
-    await expect(panel.getByTestId("calendar-year")).toHaveText(`${new Date().getFullYear() + 1}年`)
+    // 13 个月后是哪一年要按月份算：12 月起翻 13 下落在后年 1 月（第一版写死「今年 + 1」，每年 12 月都红）
+    const { year, month } = wallIn(PINNED_TZ)
+    await expect(panel.getByTestId("calendar-year")).toHaveText(`${year + Math.floor((month - 1 + 13) / 12)}年`)
   })
 })
 
@@ -120,8 +166,7 @@ test.describe("日期选择 · 单值（草稿 / 确定 / 手输）", () => {
     await pick(tab, "mode", "单值")
     await tab.getByTestId("dt-demo").click()
     await page.getByTestId("dt-demo-now").click()
-    const now = new Date()
-    expect(await valueOf(tab)).toBe(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`)
+    expect(await valueOf(tab)).toBe(wallIn(PINNED_TZ).date)
     await pick(tab, "picker", "year")
     await tab.getByTestId("dt-demo").click()
     await page.getByTestId("calendar-year-panel").locator('[data-cell="2028"]').click()
@@ -380,5 +425,72 @@ test.describe("时间选择 · TimePicker", () => {
     await input.fill("1405")
     await input.press("Enter")
     expect(await valueOf(tab)).toBe("14:05:00")
+  })
+})
+
+/**
+ * 🔴 「此刻 / 今天」按**显示时区**取，不按浏览器时区（#474）。
+ *
+ * 浏览器放在 +14（基里巴斯），账号的显示时区放在 -11（帕果帕果），两地都没有夏令时：差 25 小时，日期永远不在同一天 ——
+ * 读浏览器本地字段的写法一天里什么时候跑都会红，不会因为「这会儿两边恰好同一天」漏过去。
+ * 显示时区只在这几条里改（拦 `/me` 的响应），不碰库里 admin 的设置。
+ */
+test.describe("此刻 / 今天按显示时区，不按浏览器时区（#474）", () => {
+  test.use({ timezoneId: "Pacific/Kiritimati" })
+  const DISPLAY = "Pacific/Pago_Pago"
+  const DISPLAY_OFFSET = "-11:00"
+
+  test.beforeEach(async ({ authedPage: page }) => {
+    await pinDisplayTimeZone(page, DISPLAY)
+  })
+
+  const wallInDisplay = () => wallIn(DISPLAY)
+
+  test("带时间的「此刻」：草稿是显示时区的现在", async ({ authedPage: page }) => {
+    const tab = await openDemo(page, "datetime-picker")
+    await pick(tab, "mode", "单值")
+    await toggle(tab, "withTime", true)
+    const input = tab.getByTestId("dt-demo")
+    await input.click()
+    await page.getByTestId("dt-demo-panel").getByTestId("dt-demo-now").click()
+    await expect(input).toHaveValue(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+    const draft = await input.inputValue()
+    // 按显示时区把草稿换回时刻，和现在差不到两分钟；读浏览器钟点的话差 25 小时
+    const drift = Math.abs(Date.parse(`${draft.replace(" ", "T")}${DISPLAY_OFFSET}`) - Date.now())
+    expect(drift, `草稿 ${draft} 不是 ${DISPLAY} 的现在`).toBeLessThan(120_000)
+  })
+
+  test("不带时间的「今天」：值是显示时区的今天", async ({ authedPage: page }) => {
+    const tab = await openDemo(page, "datetime-picker")
+    await pick(tab, "mode", "单值")
+    await toggle(tab, "withTime", false)
+    const before = wallInDisplay().date
+    await tab.getByTestId("dt-demo").click()
+    await page.getByTestId("dt-demo-now").click()
+    // 点的那一刻恰好跨过显示时区的午夜时，前后两个答案都算对
+    expect([before, wallInDisplay().date]).toContain(await valueOf(tab))
+  })
+
+  test("日历上标成「今天」的那一格是显示时区的今天", async ({ authedPage: page }) => {
+    const tab = await openDemo(page, "calendar")
+    const today = tab.locator('[data-slot="calendar"] [data-today]')
+    await expect(today).toHaveCount(1)
+    const before = wallInDisplay().day
+    const text = Number((await today.textContent())?.trim())
+    expect([before, wallInDisplay().day]).toContain(text)
+  })
+
+  test("时间选择器的「此刻」：显示时区的钟点", async ({ authedPage: page }) => {
+    const tab = await openDemo(page, "datetime-picker")
+    await pick(tab, "mode", "时间")
+    const input = tab.getByTestId("dt-demo")
+    await input.click()
+    await page.getByTestId("dt-demo-panel").getByTestId("dt-demo-now").click()
+    await expect(input).toHaveValue(/^\d{2}:\d{2}(:\d{2})?$/)
+    const [h, m] = (await input.inputValue()).split(":").map(Number)
+    const diff = Math.abs(h! * 60 + m! - wallInDisplay().minutes)
+    // 两地差 25 小时 = 钟点差 60 分钟。沙箱这个 TimePicker 是 `minuteStep={5}`，「此刻」向下吸附到 5 分钟格，
+    // 本来就最多慢 4 分钟；再给两分钟的执行误差（跨午夜按圈算）。第一版写成 ≤ 2，CI 上读到慢 4 分钟就红了
+    expect(Math.min(diff, 1440 - diff)).toBeLessThanOrEqual(6)
   })
 })

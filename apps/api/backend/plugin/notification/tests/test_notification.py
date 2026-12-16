@@ -18,11 +18,12 @@ AsyncRedisManager，而推送失败本来就被 `_push()` 吞掉——不顶的�
 import asyncio
 
 from collections.abc import Awaitable, Callable, Generator
+from itertools import batched
 from typing import TypeVar
 
 import pytest
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.testclient import TestClient
 
@@ -89,15 +90,14 @@ def cleanup() -> Generator[list[str], None, None]:
     yield titles
 
     async def _purge(db: AsyncSession) -> None:
+        # 分批 / 子查询：造了两千多条的那条用例下，一次塞进 IN 的话清理自己就在 SQL Server 上炸（#472）
         fresh = {r[0] for r in (await db.execute(select(NotificationRead.id))).all()} - before
-        if fresh:
-            await db.execute(delete(NotificationRead).where(NotificationRead.id.in_(fresh)))
+        for batch in batched(fresh, 500):
+            await db.execute(delete(NotificationRead).where(NotificationRead.id.in_(batch)))
         for title in titles:
-            rows = (await db.execute(select(Notification.id).where(Notification.title == title))).all()
-            pks = [r[0] for r in rows]
-            if pks:
-                await db.execute(delete(NotificationRead).where(NotificationRead.notification_id.in_(pks)))
-                await db.execute(delete(Notification).where(Notification.id.in_(pks)))
+            mine = select(Notification.id).where(Notification.title == title)
+            await db.execute(delete(NotificationRead).where(NotificationRead.notification_id.in_(mine)))
+            await db.execute(delete(Notification).where(Notification.title == title))
 
     _run_on_test_db(_purge)
 
@@ -291,3 +291,231 @@ def test_hidden_notice_does_not_notify(client: TestClient, token_headers: dict[s
         assert _find(_list(client, token_headers, category=1), title) is None
     finally:
         client.request('DELETE', NOTICES, headers=token_headers, json={'pks': [notice_id]})
+
+
+# ─── 删除（#449）：只删点名发给我本人的 ─────────────────────────────────────────
+
+
+def _rows_by_title(title: str) -> list[tuple[int, int | None, int]]:
+    """(id, recipient_id, deleted)：直接看库，接口只能看见自己那一份"""
+
+    async def _rows(db: AsyncSession) -> list[tuple[int, int | None, int]]:
+        stmt = select(Notification.id, Notification.recipient_id, Notification.deleted).where(
+            Notification.title == title
+        )
+        return [(r[0], r[1], r[2]) for r in (await db.execute(stmt)).all()]
+
+    return _run_on_test_db(_rows)
+
+
+def _my_id(client: TestClient, headers: dict[str, str]) -> str:
+    """当前登录用户的 ID（字符串，硬纪律 6）"""
+    res = client.get('/sys/users/me', headers=headers)
+    assert res.status_code == 200, res.text
+    return str(res.json()['data']['id'])
+
+
+def test_list_marks_only_targeted_as_deletable(
+    client: TestClient, token_headers: dict[str, str], cleanup: list[str]
+) -> None:
+    """列表的 `deletable`：点名给我的 true，广播 false —— 前端只认它摆不摆删除按钮"""
+    me = _my_id(client, token_headers)
+    _send(client, token_headers, cleanup, title='pytest 可删 定向', recipient_ids=[me])
+    _send(client, token_headers, cleanup, title='pytest 可删 广播')
+    items = _list(client, token_headers)
+    targeted = _find(items, 'pytest 可删 定向')
+    broadcast = _find(items, 'pytest 可删 广播')
+    assert targeted is not None
+    assert broadcast is not None
+    assert targeted['deletable'] is True
+    assert broadcast['deletable'] is False
+
+
+def test_delete_own_targeted_leaves_others_copy(
+    client: TestClient, token_headers: dict[str, str], cleanup: list[str]
+) -> None:
+    """🔴 同一次发给我和别人：定向发送是每人一行，我删我那行，别人那行原样在"""
+    me = _my_id(client, token_headers)
+    other_id = '2049946297615646720'
+    title = 'pytest 删除 不影响别人'
+    _send(client, token_headers, cleanup, title=title, recipient_ids=[me, other_id])
+    item = _find(_list(client, token_headers), title)
+    assert item is not None
+
+    before = _unread_total(client, token_headers)
+    res = client.delete(f'{NOTIFICATIONS}/{item["id"]}', headers=token_headers)
+    assert res.status_code == 200, res.text
+
+    assert _find(_list(client, token_headers), title) is None
+    # 删的是一条未读：红点跟着减
+    assert _unread_total(client, token_headers) == before - 1
+    rows = {str(rid): deleted for _, rid, deleted in _rows_by_title(title)}
+    assert rows[me] != 0
+    assert rows[other_id] == 0
+
+
+def test_delete_broadcast_or_others_is_404_and_untouched(
+    client: TestClient, token_headers: dict[str, str], cleanup: list[str]
+) -> None:
+    """🔴 广播（公告 / 全员发）和发给别人的：一律 404，库里不动
+
+    广播是全员共用的一行，删掉就是所有人一起看不到；发给别人的 404 而不是 403，不泄漏「这条存在」
+    """
+    _send(client, token_headers, cleanup, title='pytest 删除 广播')
+    _send(client, token_headers, cleanup, title='pytest 删除 别人的', recipient_ids=['2049946297615646720'])
+    for title in ('pytest 删除 广播', 'pytest 删除 别人的'):
+        [(pk, _, _)] = _rows_by_title(title)
+        res = client.delete(f'{NOTIFICATIONS}/{pk}', headers=token_headers)
+        assert res.status_code == 404, res.text
+        assert _rows_by_title(title)[0][2] == 0
+
+
+def test_batch_delete_skips_what_is_not_mine(
+    client: TestClient, token_headers: dict[str, str], cleanup: list[str]
+) -> None:
+    """批量里混进广播：只删我本人的那几条，返回实际删除数，广播不动、整批不失败"""
+    me = _my_id(client, token_headers)
+    _send(client, token_headers, cleanup, title='pytest 批量 A', recipient_ids=[me])
+    _send(client, token_headers, cleanup, title='pytest 批量 B', recipient_ids=[me])
+    _send(client, token_headers, cleanup, title='pytest 批量 广播')
+    pks = [str(_rows_by_title(t)[0][0]) for t in ('pytest 批量 A', 'pytest 批量 B', 'pytest 批量 广播')]
+
+    res = client.request('DELETE', NOTIFICATIONS, headers=token_headers, json={'pks': pks})
+    assert res.status_code == 200, res.text
+    assert res.json()['data'] == 2
+    items = _list(client, token_headers)
+    assert _find(items, 'pytest 批量 A') is None
+    assert _find(items, 'pytest 批量 B') is None
+    assert _find(items, 'pytest 批量 广播') is not None
+
+
+def test_delete_read_only_clears_my_read_targeted(
+    client: TestClient, token_headers: dict[str, str], cleanup: list[str]
+) -> None:
+    """清空已读：只删「点名给我 + 已读」的；未读的、已读的广播都留着"""
+    me = _my_id(client, token_headers)
+    _send(client, token_headers, cleanup, title='pytest 清空 已读', recipient_ids=[me])
+    _send(client, token_headers, cleanup, title='pytest 清空 未读', recipient_ids=[me])
+    _send(client, token_headers, cleanup, title='pytest 清空 已读广播')
+    items = _list(client, token_headers)
+    for title in ('pytest 清空 已读', 'pytest 清空 已读广播'):
+        item = _find(items, title)
+        assert item is not None
+        assert client.put(f'{NOTIFICATIONS}/{item["id"]}/read', headers=token_headers).status_code == 200
+
+    def _clearable() -> int:
+        """消息中心「清空已读」按钮读的那个数：`mine=true&unread=false` 的 total"""
+        res = client.get(NOTIFICATIONS, headers=token_headers, params={'mine': True, 'unread': False, 'size': 1})
+        assert res.status_code == 200, res.text
+        return res.json()['data']['total']
+
+    counted = _clearable()
+    assert counted >= 1
+
+    res = client.delete(f'{NOTIFICATIONS}/read', headers=token_headers)
+    assert res.status_code == 200, res.text
+    # 「能清几条」的列表 total = 实际删掉的条数（前端拿它灰掉按钮、写进确认框）
+    assert res.json()['data'] == counted
+    assert _clearable() == 0
+    items = _list(client, token_headers)
+    assert _find(items, 'pytest 清空 已读') is None
+    assert _find(items, 'pytest 清空 未读') is not None
+    assert _find(items, 'pytest 清空 已读广播') is not None
+
+
+def test_read_all_and_clear_read_with_more_ids_than_sql_server_takes(
+    client: TestClient, token_headers: dict[str, str], cleanup: list[str]
+) -> None:
+    """
+    🔴 #472：「全部已读」「清空已读」拿的是这个人的**全部**未读 / 已读，原来整批塞进一个 IN。
+    SQL Server 一条请求最多 2100 个参数（实测 2098 个起报 42000），攒过这个数之后两个按钮对这个人永久 500。
+    PostgreSQL 的上限是 32767、MySQL 没有，所以这条只在 SQL Server 上能红（CI 的 `pytest · SQL Server` job）
+    """
+    title = 'pytest 超过参数上限'
+    count = 2300
+    cleanup.append(title)
+    me = int(_my_id(client, token_headers))
+
+    async def _seed(db: AsyncSession) -> None:
+        db.add_all([Notification(title=title, content='x', category=0, recipient_id=me) for _ in range(count)])
+        await db.flush()
+
+    _run_on_test_db(_seed)
+
+    async def _read_rows(db: AsyncSession) -> int:
+        mine = select(Notification.id).where(Notification.title == title)
+        stmt = select(func.count()).select_from(NotificationRead).where(NotificationRead.notification_id.in_(mine))
+        return int((await db.execute(stmt)).scalar_one())
+
+    assert _run_on_test_db(_read_rows) == 0, '前提：造出来的都是未读'
+    res = client.put(f'{NOTIFICATIONS}/read-all', headers=token_headers)
+    assert res.status_code == 200 and res.json()['code'] == 200, res.text
+    assert _run_on_test_db(_read_rows) == count
+
+    res = client.delete(f'{NOTIFICATIONS}/read', headers=token_headers)
+    assert res.status_code == 200 and res.json()['code'] == 200, res.text
+    assert res.json()['data'] >= count
+    assert {deleted != 0 for _, _, deleted in _rows_by_title(title)} == {True}
+    assert _run_on_test_db(_read_rows) == 0, '删掉的通知，已读标记也要一起清掉'
+
+
+def test_mark_read_racing_another_request_counts_the_clash_as_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#498：「先查再插」—— 查的时候对方还没提交、插的时候撞 `uq_notification_read`，原来 IntegrityError → 500，
+    「全部已读」整批回滚、红点还在。现在撞约束的当已读，其余照插，外层事务还能接着用
+
+    打桩 `get_read_map` 第一次返回空，模拟「查的那一刻对方的行还不可见」；整段最后回滚，不在库里留东西
+    """
+    from backend.plugin.notification.crud.crud_notification import notification_dao
+
+    real_get_read_map = notification_dao.get_read_map
+    calls: list[int] = []
+
+    async def _stale_first(db: AsyncSession, user_id: int, pks: object) -> dict:
+        calls.append(1)
+        return {} if len(calls) == 1 else await real_get_read_map(db, user_id, pks)
+
+    async def _work(db: AsyncSession) -> tuple[int, int, int]:
+        n1, n2 = (Notification(title='pytest 并发已读', content='x', category=0, recipient_id=1) for _ in range(2))
+        db.add_all([n1, n2])
+        await db.flush()
+        db.add(NotificationRead(notification_id=n1.id, user_id=1))  # 「对方」先插进去的那一行
+        await db.flush()
+        monkeypatch.setattr(notification_dao, 'get_read_map', _stale_first)
+        try:
+            inserted = await notification_dao.mark_read(db, 1, [n1.id, n2.id])
+        finally:
+            monkeypatch.setattr(notification_dao, 'get_read_map', real_get_read_map)
+        rows = select(func.count()).select_from(NotificationRead).where(NotificationRead.user_id == 1)
+        n1_rows = (await db.execute(rows.where(NotificationRead.notification_id == n1.id))).scalar_one()
+        n2_rows = (await db.execute(rows.where(NotificationRead.notification_id == n2.id))).scalar_one()
+        await db.rollback()
+        return inserted, n1_rows, n2_rows
+
+    assert _run_on_test_db(_work) == (1, 1, 1)
+    assert len(calls) >= 2, '前提：第一遍插撞了约束，才会重查'
+
+
+def test_mark_read_inserts_in_a_fixed_order() -> None:
+    """#498 评审：两个「全部已读」并发时各按各的顺序插（`get_unread_ids` 不排序），会互相等对方的唯一索引键 → 死锁，
+    `OperationalError` 不被 `except IntegrityError` 接住。插入顺序要和入参顺序无关（按 ID 升序）"""
+    from backend.plugin.notification.crud.crud_notification import notification_dao
+
+    async def _work(db: AsyncSession) -> tuple[list[int], list[int]]:
+        rows = [Notification(title='pytest 已读顺序', content='x', category=0, recipient_id=1) for _ in range(3)]
+        db.add_all(rows)
+        await db.flush()
+        ids = sorted(r.id for r in rows)
+        added: list[int] = []
+        real_add_all = db.add_all
+
+        def _spy(instances: list) -> None:
+            added.extend(i.notification_id for i in instances if isinstance(i, NotificationRead))
+            real_add_all(instances)
+
+        db.add_all = _spy  # type: ignore[method-assign]
+        await notification_dao.mark_read(db, 1, list(reversed(ids)))
+        await db.rollback()
+        return added, ids
+
+    added, ids = _run_on_test_db(_work)
+    assert added == ids, '先断言「有」：确实插了三行，而且按 ID 升序'

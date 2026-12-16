@@ -192,6 +192,87 @@ def test_update_keeps_name_check(client: TestClient, token_headers, created, uni
     assert client.get(f'{BASE}/{created}', headers=token_headers).json()['data']['crontab'] == '30 4 * * *'
 
 
+def _set_run_count(pk: str, count: int) -> None:
+    """模拟 beat 已经触发过 count 次（接口上没有写计数的入口）"""
+    from sqlalchemy import create_engine, update
+
+    from backend.app.task.model import TaskScheduler
+    from backend.tests.utils.db import sync_test_db_url
+
+    engine = create_engine(sync_test_db_url(), future=True)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                update(TaskScheduler)
+                .where(TaskScheduler.id == int(pk))
+                .values(total_run_count=count, updated_time=TaskScheduler.updated_time)
+            )
+    finally:
+        engine.dispose()
+
+
+def _run_count(client: TestClient, headers, pk: str) -> int:
+    return client.get(f'{BASE}/{pk}', headers=headers).json()['data']['total_run_count']
+
+
+def test_one_off_rearms_only_on_meaningful_edits(client: TestClient, token_headers, created, uniq):
+    """🔴 #493：one_off 退役看的是累计计数，「再跑一次」只能靠清零 —— 而且只在用户明确要它再触发时清。
+
+    - 跑过 37 次的周期调度勾上「只运行一次」→ 清零（原来永远不再载入，列表却显示启用）
+    - 跑完的一次性调度只改备注 → **不清**（改一个字就把群发通知再发一遍是事故）
+    - 停用再启用 / 改触发时间 → 清零
+    变异：`_rearms` 恒返回 False → 第一处红；恒返回 True → 改备注那处红。
+    """
+    body = {'name': uniq, 'task': 'maintenance.prune_logs', 'type': 1, 'crontab': '15 3 * * *'}
+    _set_run_count(created, 37)
+
+    assert client.put(f'{BASE}/{created}', headers=token_headers, json={**body, 'one_off': True}).status_code == 200
+    assert _run_count(client, token_headers, created) == 0
+
+    _set_run_count(created, 1)
+    r = client.put(f'{BASE}/{created}', headers=token_headers, json={**body, 'one_off': True, 'remark': '只改备注'})
+    assert r.status_code == 200, r.text
+    assert _run_count(client, token_headers, created) == 1
+
+    assert client.put(f'{BASE}/{created}/status', headers=token_headers, params={'enabled': False}).status_code == 200
+    assert _run_count(client, token_headers, created) == 1
+    assert client.put(f'{BASE}/{created}/status', headers=token_headers, params={'enabled': True}).status_code == 200
+    assert _run_count(client, token_headers, created) == 0
+
+    _set_run_count(created, 1)
+    r = client.put(f'{BASE}/{created}', headers=token_headers, json={**body, 'one_off': True, 'crontab': '45 5 * * *'})
+    assert r.status_code == 200, r.text
+    assert _run_count(client, token_headers, created) == 0
+
+
+def test_one_off_remark_only_edit_without_start_time_keeps_count(client: TestClient, token_headers, created, uniq):
+    """🔴 复审 #497：`_rearms` 只比客户端**传了**的字段。
+
+    前端编辑表单不带 `start_time`；接口调用方也可能不带 `crontab`。拿 schema 默认值和库里比必然「变了」，
+    于是只改备注就把跑完的一次性任务再跑一遍。
+    变异：去掉 `field in sent` 判断 → 红。
+    """
+    full = {
+        'name': uniq,
+        'task': 'maintenance.prune_logs',
+        'type': 1,
+        'crontab': '15 3 * * *',
+        'one_off': True,
+        'start_time': '2030-01-01T00:00:00Z',
+    }
+    assert client.put(f'{BASE}/{created}', headers=token_headers, json=full).status_code == 200
+    _set_run_count(created, 1)
+
+    like_the_form = {k: v for k, v in full.items() if k != 'start_time'} | {'remark': '只改备注'}
+    assert client.put(f'{BASE}/{created}', headers=token_headers, json=like_the_form).status_code == 200
+    assert _run_count(client, token_headers, created) == 1
+
+    no_crontab = {k: v for k, v in like_the_form.items() if k != 'crontab'} | {'remark': '又改备注'}
+    assert client.put(f'{BASE}/{created}', headers=token_headers, json=no_crontab).status_code == 200
+    assert _run_count(client, token_headers, created) == 1
+    assert client.get(f'{BASE}/{created}', headers=token_headers).json()['data']['crontab'] == '15 3 * * *'
+
+
 # ── 删 ──────────────────────────────────────────────────────────────────────
 
 
@@ -532,6 +613,61 @@ def test_end_time_without_clock_silently_drops_the_last_day(client: TestClient, 
     if now.hour >= 1:
         assert 'h1' not in date_only, f'只给日期居然命中了今天的记录 —— pydantic 的解析口径变了？{date_only}'
         assert with_clock > date_only, '只给日期没有丢掉任何东西，这条用例失去意义'
+
+
+def test_delete_results_removes_only_the_given_rows(client: TestClient, token_headers, seeded_results):
+    """`DELETE /tasks/results`（#499 补的）：删点名的那两条，同一批的另两条还在"""
+    tag = seeded_results['tag']
+    items = _query(client, token_headers, tag)
+    by_key = {i['task_id'].rsplit('-', 1)[-1]: i['id'] for i in items}
+    assert set(by_key) == {'h1', 'd1', 'd5', 'd10'}, '前提：垫的四条都在'
+
+    res = client.request('DELETE', '/tasks/results', headers=token_headers, json={'pks': [by_key['d1'], by_key['d5']]})
+    assert (res.status_code, res.json()['code']) == (200, 200), res.text
+    assert _keys(_query(client, token_headers, tag)) == {'h1', 'd10'}
+
+
+def test_run_now_sends_the_stored_task_with_its_arguments(client: TestClient, token_headers, uniq, monkeypatch):
+    """`POST /tasks/schedulers/{pk}/run`（#499 补的）：按库里存的任务名 / 参数 / 队列派一次，返回 celery 的 task_id。
+
+    不连 broker：打桩 `celery_app.send_task`，断言它收到的就是这条调度存的东西 ——
+    参数是 JSON 文本落库的，读出来没 `json.loads` 的话发出去的是一个字符串
+    """
+    from types import SimpleNamespace
+
+    from backend.app.task.celery import celery_app
+
+    sent: list[tuple] = []
+    monkeypatch.setattr(
+        celery_app, 'send_task', lambda name, **kw: sent.append((name, kw)) or SimpleNamespace(id='pytest-task-id')
+    )
+    r = client.post(
+        BASE,
+        headers=token_headers,
+        json={
+            'name': uniq,
+            'task': 'maintenance.prune_logs',
+            'type': 1,
+            'crontab': '15 3 * * *',
+            'kwargs': '{"days": 30}',
+        },
+    )
+    assert r.json()['code'] == 200, r.text
+    pk = r.json()['data']['id']
+    try:
+        res = client.post(f'{BASE}/{pk}/run', headers=token_headers)
+        assert (res.status_code, res.json()['code'], res.json()['data']) == (200, 200, 'pytest-task-id'), res.text
+        assert len(sent) == 1
+        name, kw = sent[0]
+        assert name == 'maintenance.prune_logs'
+        assert kw['args'] == []
+        assert kw['kwargs'] == {'days': 30}
+
+        missing = client.post(f'{BASE}/999999999999999999/run', headers=token_headers)
+        assert missing.status_code == 404
+        assert len(sent) == 1, '不存在的调度不能派任务'
+    finally:
+        client.request('DELETE', BASE, headers=token_headers, json={'pks': [pk]})
 
 
 def test_every_schedule_in_db_points_at_a_registered_task(client: TestClient, token_headers):

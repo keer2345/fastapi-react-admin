@@ -4,7 +4,7 @@
 
 # fastapi-react-admin
 
-**English** | [简体中文](./README.zh-CN.md)
+**English** | [简体中文](./README.zh-CN.md) | [Türkçe](./README.tr.md)
 
 **A batteries-included admin foundation · FastAPI + React 19 + shadcn/ui**
 
@@ -49,6 +49,8 @@ This project started as a rewrite of a few small Java + Vue 2 systems at work. R
 ### One repo for web, desktop and mobile
 
 The backend, the web admin console, a desktop template, a mobile template and the docs site live in one pnpm + turbo monorepo: install once, and one `pnpm dev` starts backend and frontend.
+
+This pays off most when coding with AI: when it changes an API, the backend, the generated frontend/backend contract and the pages that call it are all in view, so the change lands in one PR; CI then runs repo-wide type checks, a contract-freshness check and an architecture check (dependency direction `i18n ← ui ← platform ← web`) on that PR.
 
 ```
 apps/
@@ -108,7 +110,7 @@ AI changes code fast, so every change needs something to catch it:
 |---|---|
 | **Access & org** | RBAC (menus / buttons / data scopes) · row-level data permissions · department tree · users & roles |
 | **Import & export** | server-side xlsx / csv export (current filter or selected rows · large exports run in the background and notify you when done · formula-injection safe) · generic import (templates with dropdowns · preview & validation · insert only / upsert / update only · error report · all-or-nothing) · build a whole department tree from one file |
-| **Sign-in & security** | captcha · lockout · password history & expiry · SMS code sign-in · two-factor auth (TOTP + recovery codes) · OAuth2 (GitHub / Google) · session management (idle timeout + absolute limit · per-client session caps · tells users why they were signed out · force sign-out) |
+| **Sign-in & security** | captcha · lockout · password history & expiry · SMS code sign-in · passkey sign-in · two-factor auth (TOTP + recovery codes) · OAuth2 (GitHub / Google) · session management (idle timeout + absolute limit · per-client session caps · tells users why they were signed out · force sign-out) |
 | **Workspace** | customizable dashboard (cards appear by permission · layout saved per user on the server) · multi-tab (pin / drag / reload) · command palette ⌘K · shortcuts · guided tour · theme / radius / tab style · per-user time zone · Chinese & English |
 | **Files & storage** | file manager with previews (pdf / docx / xlsx / images / archives) · local + S3-compatible storage · pre-signed downloads · recycle bin · instant upload · chunked & resumable uploads · attachment panel for any page |
 | **Approval workflow** | form designer · flow tree (approve / CC / conditional branches) · approve / reject / transfer / send back / take back / add approvers · timeout reminders and auto-actions · drafts · urgent · handover · AI pre-review / form filling / AI approval nodes |
@@ -136,7 +138,8 @@ The Expo app covers **the things people actually do on a phone** ([#224](https:/
 
 - **Has:** home (my approvals · to-do) · approvals (to-do / done / CC'd / started by me · approve / reject / send back / transfer / add signer · start a request · drafts · resubmit after send-back · restart a closed request) · notices · notifications · users · profile (bind a phone number) · server monitoring · time zone · SMS code sign-in · two-factor sign-in · session expiry reasons
 - **Web only, by design:** roles / departments / menus · files · operation & sign-in logs · turning on two-factor auth · AI form filling and AI pre-review in approvals
-- **Not yet verified:** no automated tests ([#137](https://github.com/yile2020/fastapi-react-admin/issues/137)), most screens only run on an emulator, no release pipeline
+- **Tests and release pipeline:** CI runs a Maestro smoke test on an Android emulator (sign-in → users → detail → delete, [#137](https://github.com/yile2020/fastapi-react-admin/issues/137)); the release workflow builds an Android APK into the GitHub Release and the app checks it for updates ([#460](https://github.com/yile2020/fastapi-react-admin/issues/460))
+- **Not yet:** no tagged release has shipped an APK so far (the signing certificate isn't configured yet) · no iOS builds (no Apple developer account) · most screens have only run on an emulator, not a real device
 
 ## Databases
 
@@ -172,7 +175,7 @@ The [E2E report](https://yile2020.github.io/fastapi-react-admin/e2e/) from every
 
 **Security** is on by default, and most of it needs no setup:
 
-- Sign-in: image captcha, account and IP lockout, rate limiting, TOTP two-factor
+- Sign-in: image captcha, account and IP lockout, rate limiting, TOTP two-factor, passkeys (opt-in)
 - Permissions: endpoints that need a permission check it and the data scope **in the backend** (hiding a button is only cosmetic); a test cross-checks permission codes between frontend, backend and menu data
 - Audit: sign-in log, operation log (sensitive fields redacted before storage), field-level data change records (an HMAC signature chain once the signing key is set, so changing, deleting or inserting a row is detected), kept 180 days by default
 - Deployment: with `ENVIRONMENT=prod` the backend **refuses to start** on weak secrets, a disabled rate limiter, or a database superuser account (the captcha follows its setting and isn't forced)

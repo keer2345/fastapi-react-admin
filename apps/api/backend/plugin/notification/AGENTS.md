@@ -236,3 +236,64 @@ SQL Server 上新表不是 IDENTITY；autogenerate 和迁移后的库比对没�
 ⚠️ **复核自己查不出来时照快照发**（`_recheck_recipient` 记 warning，同群机器人限流「数不出来就照发」）：第一版复核在 `try` 外面，
 查库一抛就冲出 `deliver_pending`，这一行停在 sending、被归成「结果未知」再也不发，同批后面的也不发。
 `test_recheck_failing_still_sends_to_the_snapshot`：把兜底改成只接 `ZeroDivisionError` → 红。
+
+## 🔴 删除只删「点名发给我本人」的那一行：按 `recipient_id` 判，不按 `category`（#449）
+
+**会怎么坏**：如果按「分类是不是公告」决定能不能删，全员广播里除了公告还有每日问候、手动发送时留空接收人的消息，
+它们落库也是 `recipient_id IS NULL`、**全员共用的一行**。按分类放开的话这些都能删，一删就是**所有人一起看不到**，
+而接口照样返回 200。
+
+**规则**：能删 = `recipient_id = 我 AND deleted = 0`（`crud_notification.get_own_ids`）。**不要复用 `visible_to`**：
+它包含广播那一半。定向发送是按收件人每人一行（`notification_service.send` 里 fan-out），删自己那行不影响别人。
+删除走的是现成的逻辑删除列（`deleted` / `deleted_time`），收件箱的每条查询本来就过滤 `deleted == 0`，所以不用新建表、不用迁移；
+已读标记一起删掉（同 `retract_by_source`）。单条删不掉（广播 / 别人的 / 不存在）一律 404，不区分；批量删时静默跳过。
+列表上的 `deletable` 由 service 用同一个判据回填，前端只认这个字段。
+
+**实测证据**：`tests/test_notification.py` 的 `test_delete_broadcast_or_others_is_404_and_untouched`（广播和别人的 → 404、库里 `deleted` 仍是 0）、
+`test_delete_own_targeted_leaves_others_copy`（同一次发给我和 test 账号，我删了之后 test 那一行 `deleted == 0`），
+`test_batch_delete_skips_what_is_not_mine`（三条里混一条广播 → 返回 2）。
+
+## 🔴 拿「一个人 / 一条公告的全部行」去做 IN，要分批（SQL Server，#472）
+
+**症状**：SQL Server 上，一个人的已读通知攒过两千多条后，消息中心「清空已读」每次都 500；未读攒过两千多条后「全部已读」500、红点清不掉。
+撤回一条发给大部门的定向公告、手动发给两千多人，同一个形状。PostgreSQL（上限 32767）和 MySQL（没有上限）碰不到。
+**根因**：`delete_read` / `mark_all_read` 先取这个人的**全部**通知 ID（没有上限，`sys_notification` 也没有保留期清理），再原样塞进
+`IN (…)`。SQL Server 一条请求最多 2100 个参数（实测 2097 个正常、2098 个起报 42000，再多是 07002 `COUNT field incorrect`）。
+**修法**：`crud_notification.py` 里凡是拿一批 ID 做 IN 的（`get_read_map` · `get_own_ids` · `get_explicit_ack_ids` · `delete_reads` ·
+逻辑删除 `_soft_delete`）按 `IN_BATCH = 500`（`enums.py`，各处共用这一个数）分批（`itertools.batched`，和 `common/data_change/capture.py` 同一个数）；
+`crud_channel.get_for_users`、`routing.resolve` 取收件人、`audience.py` 解析公告受众（点名的人 · 部门树展开后的部门）同样分批。⚠️ 测试的清理夹具也要分批 / 用子查询，否则造了两千条的那条用例里清理自己先炸。
+**实测证据**（2026-11-30，SQL Server 私有库）：`tests/test_notification.py` 新增一条（造 2300 条点名给 admin 的未读 → 全部已读 → 清空已读），
+把批量调到 100000（等于不分批）→ 红在「全部已读」的 `07002 COUNT field incorrect`；修后本目录 131 条全绿。这条只有在 SQL Server 上才会红（CI 的 `pytest · SQL Server` job）。
+
+## 🔴 全面测试扫出来的四条（#498）
+
+| 症状 | 根因 | 修法 | 测试 |
+|---|---|---|---|
+| 收件方在 RCPT 阶段回 450 / 451 / 452（灰名单 · 限流 · 邮箱临时满），投递行第一次就 `exhausted / recipient_refused`，不重试 | aiosmtplib 在 RCPT 阶段抛 `SMTPRecipientsRefused`，它**不是** `SMTPResponseException` 的子类、自己身上没有码（码在 `.recipients[*].code`），`classify_smtp_error` 第一个分支不看码就判永久 | 有一个收件人是 4xx 就 `retryable / smtp_busy`，全是 5xx（或空列表）才 `permanent` | `test_channels.py::TestSenderClassification::test_rcpt_stage_4xx_is_retryable` 5 组 |
+| worker 发短信时 Redis 抖一下（频率防护 / 配置预占的 `eval` 抛 `ConnectionError`）或落日志时库出错：这一轮在发的短信行全部 `exhausted / unexpected`，只能逐条手动重发 | `send_sms` 的 `except Exception` 判 `permanent`。注释说那一支是「模板没注册 / 参数对不上」，但那两种现在都是 `SmsSendError(bad_params)`，到不了这里 | 兜底改 `retryable`（同 `send_email`）；只有业务异常（`errors.BaseExceptionError`：厂商不存在 · 密钥未配）判 `permanent / config_error` | `test_sms_unexpected_errors` 3 组 |
+| 铃铛里点公告行、同时打开的读者抽屉又标一次；或「全部已读」撞上单条已读：后到的那个 500，「全部已读」整批回滚、红点还在 | `mark_read` 是「先查已读的、只插差集」，查的时候对方还没提交，插的时候撞 `uq_notification_read` | 插入包 `begin_nested()`；撞了就重查差集、逐行各包一个保存点插，撞约束的当已读。外层事务照常可用 | `test_notification.py::test_mark_read_racing_another_request_counts_the_clash_as_read` |
+| 一行在 `_deliver_one` 里抛异常（抢占 / 读行时库抖一下），同批排在后面的这一轮都不发 | `deliver_pending` 没有逐行兜底（Webhook 那边 #396 补过） | 逐行 `try`，记 `log.exception`、计入 `stats['error']`；抛了的那一行若已抢到，停在 sending，超时后由 `reclaim_stale` 归成「结果未知」（不重发） | `test_channels.py::TestWorker::test_one_row_raising_does_not_stop_the_rest_of_the_batch` |
+
+- 第三条的测试打桩 `get_read_map` 第一次返回空，模拟「查的那一刻对方的行还不可见」—— 真并发两条请求在 TestClient 里排不出那个交错
+- 🔴 **保存点只接得住 `IntegrityError`，接不住死锁**：两个「全部已读」并发时各按各的顺序插（`get_unread_ids` 不排序），互相等对方的唯一索引键，
+  死锁报的是 `OperationalError`。所以 `fresh` 按 ID 升序插（评审指出的；死锁本身是推断，没复现过 ——
+  `test_mark_read_inserts_in_a_fixed_order` 只守「顺序和入参无关」，改回不排序 → 红）。
+  ⚠️ 保存点吃下真实唯一约束报错这条路径只在 PostgreSQL 上跑过：SQL Server 上 DDL 报错后保存点会丢（`c0000000comments` 迁移记过），DML 的 2627 是否同样要看 CI 的 `pytest · SQL Server`
+- 🔴 **兜底改成可重试之后，通知类型自己的 `sms_params` 回调出错（KeyError 之类）也会被当瞬时异常重试 4 次、拖约 2.5 小时**（评审指出的）。
+  回调挪到发送的 `try` 外面单独接，判 `permanent / bad_params`、不调发送。`test_sms_params_callback_bug_is_permanent_not_retried`：
+  把回调挪回发送的 `try` 里 → 红在 `retryable / unexpected`
+- ⚠️ `deliver_pending` 的**总预算 / 端点公平**（Webhook 那边 #473 补的那一套）这次没做：通知一轮里每行最多是一次 SMTP / 短信 / 机器人请求，
+  要不要加、加多少要按 worker 队列的实际负载定，单独开
+
+**实测证据**（2026-12-03，PostgreSQL 16 私有库 + 一次性 Redis）：四条测试修后全绿；把修复逐条改回去各自当场红 —— 不看收件人的码 →
+4xx 那 3 组红；兜底改回 `permanent` → `ConnectionError` / `TimeoutError` 两组红；去掉保存点 → 红在 `IntegrityError`（`uq_notification_read`）；
+逐行兜底只接 `ZeroDivisionError` → 红在 `RuntimeError` 冲出 `deliver_pending`。邮件 / 短信仍**没有真发过**：4xx 分类依据的是 aiosmtplib 的异常结构（`SMTPRecipientsRefused.recipients` 里每项是带 `code` 的 `SMTPRecipientRefused`，本机读源码 + 构造实例核对），不是真服务器的回包。
+
+## 🔴 投递一轮有时间预算（#498，同 Webhook 那边 #473）
+
+**症状**：积压很大时（群发几千封、SMTP 慢），整轮 `deliver_pending` 撞上任务超时被掐断，正在发的那一行停在「发送中」，
+之后被 `reclaim_stale` 归成「结果未知」—— 而那封信可能已经发出去了。
+**修法**：`deliver_pending(time_budget_seconds=60)`：到点就**不再开始新的一行**（本批剩下的记 `deferred_by_budget`，后面的批不再取），
+留给下一轮（beat 每 15 秒一次、写入后还会踢一次）；已开始的那一行照常发完，不截短超时；本轮第一行总是发。
+**实测证据**（2026-12-05，PostgreSQL）：`test_channels.py::test_budget_spent_leaves_the_rest_for_the_next_run`，预算 0 时第一轮只发 1 行、
+另一行仍是 pending，第二轮发出。变异：去掉预算判断 → 红。

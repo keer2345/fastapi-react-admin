@@ -81,6 +81,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/passkey/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 通行密钥登录开没开（登录页据此决定出不出按钮） */
+        get: operations["passkey_enabled_api_v1_auth_passkey_enabled_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkey/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 通行密钥登录：取挑战
+         * @description 不带用户名（可发现凭据）。`options` 原样交给浏览器的 PublicKeyCredential.parseRequestOptionsFromJSON()
+         */
+        post: operations["passkey_login_options_api_v1_auth_passkey_options_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkey/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 通行密钥登录：交断言
+         * @description 通行密钥要求了用户验证（指纹 / 面容 / PIN），所以这条路不再走二次验证
+         */
+        post: operations["passkey_login_api_v1_auth_passkey_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/mfa/verify": {
         parameters: {
             query?: never;
@@ -939,6 +996,79 @@ export interface paths {
         post?: never;
         /** 重置用户的二次验证（手机丢了） */
         delete: operations["reset_user_mfa_api_v1_sys_users__pk__mfa_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sys/users/me/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取当前用户的通行密钥 */
+        get: operations["get_my_passkeys_api_v1_sys_users_me_passkeys_get"];
+        put?: never;
+        /** 添加通行密钥：交注册结果 */
+        post: operations["register_my_passkey_api_v1_sys_users_me_passkeys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sys/users/me/passkeys/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 添加通行密钥：本人再确认一次，取注册挑战
+         * @description 有密码的要当前密码，开了二次验证的再要动态码；没有密码的账号要先用第三方账号验证身份。`options` 原样交给浏览器的 PublicKeyCredential.parseCreationOptionsFromJSON()
+         */
+        post: operations["passkey_registration_options_api_v1_sys_users_me_passkeys_options_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sys/users/me/passkeys/{pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 给自己的通行密钥改名 */
+        put: operations["rename_my_passkey_api_v1_sys_users_me_passkeys__pk__put"];
+        post?: never;
+        /** 删除自己的一把通行密钥 */
+        delete: operations["delete_my_passkey_api_v1_sys_users_me_passkeys__pk__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sys/users/{pk}/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 清掉用户的全部通行密钥（设备丢了） */
+        delete: operations["reset_user_passkeys_api_v1_sys_users__pk__passkeys_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1806,6 +1936,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sys/dict-datas/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 批量获取字典选项（登录即可）
+         * @description 给下拉 / 标签用：只返回启用的选项、按排序升序；请求的每个编码都有一个键，没有选项的是空数组。不要求字典管理权限 —— 普通页面的下拉得能读到它自己用的字典；字典**管理**接口照旧要 `dict:data:*`
+         */
+        get: operations["get_dict_options_api_v1_sys_dict_datas_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sys/dict-datas/import/template": {
         parameters: {
             query?: never;
@@ -1993,7 +2143,8 @@ export interface paths {
         get: operations["get_my_notifications_paginated_api_v1_sys_notifications_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** 批量删除我的通知 */
+        delete: operations["delete_my_notifications_api_v1_sys_notifications_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2045,6 +2196,40 @@ export interface paths {
         put: operations["mark_read_api_v1_sys_notifications__pk__read_put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sys/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 清空我的已读通知 */
+        delete: operations["delete_my_read_notifications_api_v1_sys_notifications_read_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sys/notifications/{pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 删除我的通知 */
+        delete: operations["delete_my_notification_api_v1_sys_notifications__pk__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5794,6 +5979,17 @@ export interface components {
             pks: number[];
         };
         /**
+         * DeleteNotificationParam
+         * @description 批量删除我的通知参数
+         */
+        DeleteNotificationParam: {
+            /**
+             * Pks
+             * @description 通知 ID 列表（不是发给我本人的会被跳过）
+             */
+            pks: number[];
+        };
+        /**
          * DeleteOperaLogParam
          * @description 删除操作日志参数
          */
@@ -6891,6 +7087,27 @@ export interface components {
              * @description 更新时间
              */
             updated_time?: string | null;
+        };
+        /**
+         * GetDictOption
+         * @description 字典选项（给前端下拉 / 标签用，只带展示要用的字段）
+         */
+        GetDictOption: {
+            /**
+             * Label
+             * @description 字典标签
+             */
+            label: string;
+            /**
+             * Value
+             * @description 字典值（永远是字符串，数字类的字典也是）
+             */
+            value: string;
+            /**
+             * Color
+             * @description 标签颜色
+             */
+            color?: string | null;
         };
         /**
          * GetDictTypeDetail
@@ -8054,6 +8271,12 @@ export interface components {
              * @default false
              */
             requires_ack: boolean;
+            /**
+             * Deletable
+             * @description 能否删除：只有点名发给我本人的才能删；公告和全员广播是全员共用的一行，不能删
+             * @default false
+             */
+            deletable: boolean;
         };
         /**
          * GetNotificationUnreadDetail
@@ -8376,6 +8599,54 @@ export interface components {
              * @description 创建时间
              */
             created_time: string;
+        };
+        /**
+         * GetPasskeyAvailability
+         * @description 登录页据此决定出不出「用通行密钥登录」按钮
+         */
+        GetPasskeyAvailability: {
+            /**
+             * Enabled
+             * @description 服务端是否配置了通行密钥（PASSKEY_RP_ID + PASSKEY_ORIGINS）
+             */
+            enabled: boolean;
+        };
+        /**
+         * GetPasskeyDetail
+         * @description 通行密钥（只下发展示要用的，公钥 / 凭据 ID 不出网）
+         */
+        GetPasskeyDetail: {
+            /**
+             * Id
+             * @description 通行密钥 ID
+             */
+            id: string | number;
+            /**
+             * Name
+             * @description 名称
+             */
+            name: string;
+            /**
+             * Backed Up
+             * @description 是否已同步备份（云端 Passkey，换设备也能用）
+             */
+            backed_up: boolean;
+            /**
+             * Transports
+             * @description 传输方式，逗号分隔（internal / hybrid / usb …）
+             */
+            transports?: string | null;
+            /**
+             * Created Time
+             * Format: date-time
+             * @description 添加时间
+             */
+            created_time: string;
+            /**
+             * Last Used Time
+             * @description 最近一次用它登录的时间
+             */
+            last_used_time?: string | null;
         };
         /**
          * GetRecycledFileDetail
@@ -11100,6 +11371,96 @@ export interface components {
             total_pages: number;
             links: components["schemas"]["_Links"];
         };
+        /**
+         * PasskeyLoginOptions
+         * @description 登录第一步：挑战。`options` 原样交给 `PublicKeyCredential.parseRequestOptionsFromJSON()`
+         */
+        PasskeyLoginOptions: {
+            /**
+             * Challenge Id
+             * @description 挑战编号，第二步原样带回
+             */
+            challenge_id: string;
+            /**
+             * Options
+             * @description WebAuthn 的 PublicKeyCredentialRequestOptions（JSON 形式）
+             */
+            options: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * PasskeyLoginParam
+         * @description 登录第二步：`navigator.credentials.get()` 的结果
+         */
+        PasskeyLoginParam: {
+            /**
+             * Challenge Id
+             * @description 第一步给的挑战编号
+             */
+            challenge_id: string;
+            /**
+             * Credential
+             * @description PublicKeyCredential.toJSON() 的结果
+             */
+            credential: {
+                [key: string]: unknown;
+            };
+            /**
+             * Client
+             * @description 登录端
+             * @default web
+             * @enum {string}
+             */
+            client: "web" | "desktop" | "mobile";
+        };
+        /**
+         * PasskeyNameParam
+         * @description 改名
+         */
+        PasskeyNameParam: {
+            /**
+             * Name
+             * @description 名称
+             */
+            name: string;
+        };
+        /**
+         * PasskeyReauthParam
+         * @description 添加前本人再确认一次：有密码的输当前密码，开了二次验证的再输动态码（或恢复码）。
+         *     🔴 不确认的话，一个泄露的 access token（30 分钟）就能给账号添上攻击者自己的认证器 —— 通行密钥登录不走二次验证，
+         *     改密码也不动它，等于一个长期的后门（#457 评审）。字段名 `password` / `otp` 都在操作日志的打码清单里
+         */
+        PasskeyReauthParam: {
+            /**
+             * Password
+             * @description 当前密码（账号有密码时必填）
+             */
+            password?: string | null;
+            /**
+             * Otp
+             * @description 动态码或恢复码（开了二次验证时必填）
+             */
+            otp?: string | null;
+        };
+        /**
+         * PasskeyRegisterParam
+         * @description 添加：`navigator.credentials.create()` 的结果
+         */
+        PasskeyRegisterParam: {
+            /**
+             * Name
+             * @description 名称
+             */
+            name: string;
+            /**
+             * Credential
+             * @description PublicKeyCredential.toJSON() 的结果
+             */
+            credential: {
+                [key: string]: unknown;
+            };
+        };
         /** PingResult */
         PingResult: {
             /**
@@ -12055,6 +12416,38 @@ export interface components {
             msg: string;
             data: components["schemas"]["GetOpenAppDetail"];
         };
+        /** ResponseSchemaModel[GetPasskeyAvailability] */
+        ResponseSchemaModel_GetPasskeyAvailability_: {
+            /**
+             * Code
+             * @description 返回状态码
+             * @default 200
+             */
+            code: number;
+            /**
+             * Msg
+             * @description 返回信息
+             * @default 请求成功
+             */
+            msg: string;
+            data: components["schemas"]["GetPasskeyAvailability"];
+        };
+        /** ResponseSchemaModel[GetPasskeyDetail] */
+        ResponseSchemaModel_GetPasskeyDetail_: {
+            /**
+             * Code
+             * @description 返回状态码
+             * @default 200
+             */
+            code: number;
+            /**
+             * Msg
+             * @description 返回信息
+             * @default 请求成功
+             */
+            msg: string;
+            data: components["schemas"]["GetPasskeyDetail"];
+        };
         /** ResponseSchemaModel[GetRoleWithRelationDetail] */
         ResponseSchemaModel_GetRoleWithRelationDetail_: {
             /**
@@ -12775,6 +13168,22 @@ export interface components {
             msg: string;
             data: components["schemas"]["PageData_GetWebhookDeliveryRow_"];
         };
+        /** ResponseSchemaModel[PasskeyLoginOptions] */
+        ResponseSchemaModel_PasskeyLoginOptions_: {
+            /**
+             * Code
+             * @description 返回状态码
+             * @default 200
+             */
+            code: number;
+            /**
+             * Msg
+             * @description 返回信息
+             * @default 请求成功
+             */
+            msg: string;
+            data: components["schemas"]["PasskeyLoginOptions"];
+        };
         /** ResponseSchemaModel[PingResult] */
         ResponseSchemaModel_PingResult_: {
             /**
@@ -13020,6 +13429,42 @@ export interface components {
             data: {
                 [key: string]: unknown;
             };
+        };
+        /** ResponseSchemaModel[dict[str, list[GetDictOption]]] */
+        ResponseSchemaModel_dict_str__list_GetDictOption___: {
+            /**
+             * Code
+             * @description 返回状态码
+             * @default 200
+             */
+            code: number;
+            /**
+             * Msg
+             * @description 返回信息
+             * @default 请求成功
+             */
+            msg: string;
+            /** Data */
+            data: {
+                [key: string]: components["schemas"]["GetDictOption"][];
+            };
+        };
+        /** ResponseSchemaModel[int] */
+        ResponseSchemaModel_int_: {
+            /**
+             * Code
+             * @description 返回状态码
+             * @default 200
+             */
+            code: number;
+            /**
+             * Msg
+             * @description 返回信息
+             * @default 请求成功
+             */
+            msg: string;
+            /** Data */
+            data: number;
         };
         /** ResponseSchemaModel[list[GetBotDetail]] */
         ResponseSchemaModel_list_GetBotDetail__: {
@@ -13292,6 +13737,23 @@ export interface components {
             msg: string;
             /** Data */
             data: components["schemas"]["GetNoticePublicItem"][];
+        };
+        /** ResponseSchemaModel[list[GetPasskeyDetail]] */
+        ResponseSchemaModel_list_GetPasskeyDetail__: {
+            /**
+             * Code
+             * @description 返回状态码
+             * @default 200
+             */
+            code: number;
+            /**
+             * Msg
+             * @description 返回信息
+             * @default 请求成功
+             */
+            msg: string;
+            /** Data */
+            data: components["schemas"]["GetPasskeyDetail"][];
         };
         /** ResponseSchemaModel[list[GetRoleDetail]] */
         ResponseSchemaModel_list_GetRoleDetail__: {
@@ -15325,6 +15787,79 @@ export interface operations {
             };
         };
     };
+    passkey_enabled_api_v1_auth_passkey_enabled_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_GetPasskeyAvailability_"];
+                };
+            };
+        };
+    };
+    passkey_login_options_api_v1_auth_passkey_options_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_PasskeyLoginOptions_"];
+                };
+            };
+        };
+    };
+    passkey_login_api_v1_auth_passkey_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyLoginParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_GetLoginToken_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mfa_verify_api_v1_auth_mfa_verify_post: {
         parameters: {
             query?: never;
@@ -17339,6 +17874,192 @@ export interface operations {
         };
     };
     reset_user_mfa_api_v1_sys_users__pk__mfa_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 用户 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_passkeys_api_v1_sys_users_me_passkeys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_list_GetPasskeyDetail__"];
+                };
+            };
+        };
+    };
+    register_my_passkey_api_v1_sys_users_me_passkeys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyRegisterParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_GetPasskeyDetail_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    passkey_registration_options_api_v1_sys_users_me_passkeys_options_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyReauthParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_dict_str__Any__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_my_passkey_api_v1_sys_users_me_passkeys__pk__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 通行密钥 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyNameParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_my_passkey_api_v1_sys_users_me_passkeys__pk__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 通行密钥 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_user_passkeys_api_v1_sys_users__pk__passkeys_delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -19513,6 +20234,38 @@ export interface operations {
             };
         };
     };
+    get_dict_options_api_v1_sys_dict_datas_options_get: {
+        parameters: {
+            query: {
+                /** @description 字典类型编码，可重复传多个（最多 20 个） */
+                codes: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_dict_str__list_GetDictOption___"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     download_dict_data_import_template_api_v1_sys_dict_datas_import_template_get: {
         parameters: {
             query?: never;
@@ -20046,6 +20799,8 @@ export interface operations {
                 category?: number | null;
                 /** @description 只看未读 / 只看已读，不传则不筛 */
                 unread?: boolean | null;
+                /** @description 只看点名发给我本人的（能删除的），不传则不筛 */
+                mine?: boolean | null;
                 /** @description 页码 */
                 page?: number;
                 /** @description 每页数量 */
@@ -20064,6 +20819,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResponseSchemaModel_PageData_GetNotificationDetail__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_my_notifications_api_v1_sys_notifications_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteNotificationParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_int_"];
                 };
             };
             /** @description Validation Error */
@@ -20118,6 +20906,58 @@ export interface operations {
         };
     };
     mark_read_api_v1_sys_notifications__pk__read_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 通知 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_my_read_notifications_api_v1_sys_notifications_read_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_int_"];
+                };
+            };
+        };
+    };
+    delete_my_notification_api_v1_sys_notifications__pk__delete: {
         parameters: {
             query?: never;
             header?: never;

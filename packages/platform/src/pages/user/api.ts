@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { api, type PageData } from '../../api-client/client'
-import { t } from '@admin/i18n'
+import { settleBulkDelete } from './bulk-delete'
 
 /**
  * ⚠️ 所有 ID 都是 **string** 不是 number。
@@ -161,8 +161,8 @@ export function useDeleteUsers() {
       const results = await Promise.allSettled(
         ids.map((id) => api.DELETE(`/api/v1/sys/users/${id}`))
       )
-      const failed = results.filter((r) => r.status === 'rejected').length
-      if (failed > 0) throw new Error(t('{{failed}} / {{total}} 项删除失败', { failed, total: ids.length }))
+      // 部分失败抛 BulkDeleteError，带出已删掉的 id —— 页面只剔除这些（见 bulk-delete.ts）
+      settleBulkDelete(ids, results)
     },
     onSettled: () => qc.invalidateQueries({ queryKey: userKeys.all }),
   })
@@ -219,6 +219,14 @@ export function useResetUserPassword() {
     meta: { suppressErrorToast: true },
     mutationFn: ({ id, password }: { id: string; password: string }) =>
       api.PUT(`/api/v1/sys/users/${id}/password`, { body: { password } }),
+  })
+}
+
+/** 清掉用户的全部通行密钥（超管）：设备丢了 / 离职交接。清完这个人只能用密码等别的方式登录 */
+export function useResetUserPasskeys() {
+  return useMutation({
+    meta: { suppressErrorToast: true },
+    mutationFn: (id: string) => api.DELETE(`/api/v1/sys/users/${id}/passkeys`),
   })
 }
 

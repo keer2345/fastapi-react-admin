@@ -5,10 +5,14 @@ description: View active devices, force a session to sign out, and set idle time
 
 import online from '../../../../../../../docs/screenshots/online.png'
 import ProductShot from '../../../../components/ProductShot.astro'
+import DiagramFlow from '../../../../components/DiagramFlow.astro'
+import { flows } from '../../../../data/flows'
 
-Every sign-in creates a server-side session. Use this page to see who is signed in, end a session and understand when a sign-in expires.
+Every sign-in creates a session on the server: you can see who is signed in on which device, how long they've been idle and how long the session has left, and end it at any time. Web, desktop and mobile each have their own lifetimes and device limits, set in Config.
 
-## View and end a session
+This page first covers viewing and ending a session, then where a session can end on its way from sign-in and what the user sees, then common problems.
+
+## Viewing and ending sessions
 
 **Entry:** Monitoring → Active sessions (`/monitor/online`). Only **superusers** can list sessions and force sign-out; granting the menu to an ordinary role does not grant these API operations.
 
@@ -25,7 +29,13 @@ Every sign-in creates a server-side session. Use this page to see who is signed 
 
 </details>
 
-## Set timeouts and device limits
+## Session lifecycle
+
+A session can end at any of these points between sign-in and sign-out:
+
+<DiagramFlow {...flows.session.en} />
+
+## Timeouts and device limits
 
 Each sign-in creates a session on the server, and its ID stays the same until it ends. The client says which kind it is when signing in, and each kind has its own rules:
 
@@ -42,7 +52,7 @@ Each sign-in creates a session on the server, and its ID stays the same until it
 
 All of these are under Config → Sessions; the over-limit behaviour can also be "refuse the new sign-in". For single-device sign-in, set the limit to 1. Changes apply to **later** sign-ins only; existing sessions keep the rules they started with.
 
-## What does a signed-out person see?
+## Forced sign-out notice
 
 When a session ends the server records why; the next request from that person gets a 401 carrying the reason, and the page goes back to the sign-in screen with the message:
 
@@ -56,7 +66,7 @@ When a session ends the server records why; the next request from that person ge
 | Account disabled or deleted | Your account has been disabled, please contact the administrator |
 | Refresh token reused | Your sign-in credentials were used more than once, so you were signed out; change your password if this wasn't you |
 
-## How activity and token renewal work
+## Activity and token renewal
 
 <details>
 <summary>Activity reporting and refresh-token rotation</summary>
@@ -69,7 +79,33 @@ The access token lasts 30 minutes and is renewed with the refresh token, which i
 
 Session operations use Lua scripts for a single Redis instance. Redis Cluster has not been tested.
 
-## Try it on the demo
+## Troubleshooting
+
+### Signed out every half hour
+
+Usually the renewal cookie isn't being stored: the site is plain http but `.env` sets `COOKIE_SECURE=true` (browsers only keep Secure cookies over https), or a proxy in front terminates https and rewrites `X-Forwarded-Proto` to `http`. The default (empty) follows whether the request is https, which suits most deployments; on https production sites set it to `true` explicitly.
+
+### Device limit reached
+
+Symptom: `This account has reached its device limit on the web (1); sign out on another device first`
+
+Cause: Config → Session policy sets a session limit for this client, with the over-limit action set to refuse new sign-ins.
+
+Fix: sign out on another device, or have an admin end the old session under Active sessions; or switch the over-limit action back to signing out the longest-idle session.
+
+### Phone sign-in drops the other
+
+The mobile session limit defaults to 1: signing in on a second phone signs the first one out with `Your account signed in on another device, so this device was signed out`. Raise the mobile limit under Session policy to allow more.
+
+### Kicked user's page unchanged
+
+If their page has no live connection (offline, or the browser suspended it in the background), it returns to sign-in on their next request, showing `You were signed out by an administrator, please sign in again`. The session is already gone on the server, so no request after that succeeds.
+
+### Admins can't see sessions
+
+Listing sessions and forcing sign-out are superuser-only; granting the Active sessions menu to a role is not enough.
+
+## Try the demo
 
 On the [live demo](https://fra.wubunan.com/sign-in) (`admin` / `123456`), sign in from two browsers (or a normal and a private window). Under Monitoring → Active sessions you will see both sessions with their client type, browser and last activity. Force **your own other session** to sign out and that window goes back to the sign-in page with the reason. Everyone shares `admin` on the demo, so don't sign out other people's sessions; the demo is also not guaranteed to have `MFA_SECRET_KEY` set, so try two-factor locally.
 

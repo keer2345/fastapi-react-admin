@@ -1,11 +1,14 @@
 from collections.abc import Sequence
 from datetime import datetime
+from itertools import batched
 
 from sqlalchemy import ColumnElement, Select, and_, case, delete, func, literal_column, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.common.security.data_scope import DataScopedCRUD
 from backend.plugin.notification.audience import Viewer, audience_admits
+from backend.plugin.notification.enums import IN_BATCH
 from backend.plugin.notification.model import Notification, NotificationRead
 from backend.plugin.notification.schema.notification import CreateNotificationParam
 from backend.plugin.notification.sources import explicit_ack_clause
@@ -115,7 +118,7 @@ class CRUDNotification(DataScopedCRUD[Notification]):
         )
 
     async def get_select(
-        self, viewer: Viewer, title: str | None, category: int | None, *, unread: bool | None
+        self, viewer: Viewer, title: str | None, category: int | None, *, unread: bool | None, mine: bool = False
     ) -> Select:
         """
         获取「我的通知」列表查询表达式
@@ -124,9 +127,12 @@ class CRUDNotification(DataScopedCRUD[Notification]):
         :param title: 标题（模糊匹配）
         :param category: 分类
         :param unread: True 只看未读、False 只看已读、None 不筛
+        :param mine: 只看点名发给我本人的（= 能删的，同 `get_own_ids`）
         :return:
         """
         filters: list[ColumnElement[bool]] = [visible_to(viewer)]
+        if mine:
+            filters.append(Notification.recipient_id == viewer.id)
         if unread is True:
             filters.append(_unread(viewer))
         elif unread is False:
@@ -153,13 +159,14 @@ class CRUDNotification(DataScopedCRUD[Notification]):
         :param pks: 通知 ID 列表
         :return:
         """
-        if not pks:
-            return {}
-        stmt = select(NotificationRead.notification_id, NotificationRead.read_time).where(
-            NotificationRead.user_id == user_id,
-            NotificationRead.notification_id.in_(pks),
-        )
-        return {row[0]: row[1] for row in (await db.execute(stmt)).all()}
+        out: dict[int, datetime] = {}
+        for batch in batched(dict.fromkeys(pks), IN_BATCH):
+            stmt = select(NotificationRead.notification_id, NotificationRead.read_time).where(
+                NotificationRead.user_id == user_id,
+                NotificationRead.notification_id.in_(batch),
+            )
+            out.update({row[0]: row[1] for row in (await db.execute(stmt)).all()})
+        return out
 
     async def count_unread(self, db: AsyncSession, viewer: Viewer) -> tuple[dict[int, int], int]:
         """
@@ -220,14 +227,36 @@ class CRUDNotification(DataScopedCRUD[Notification]):
         if not pks:
             return 0
         already = set((await self.get_read_map(db, user_id, pks)).keys())
-        fresh = [pk for pk in dict.fromkeys(pks) if pk not in already]
+        # 按固定顺序插：两个「全部已读」并发时（`get_unread_ids` 不排序）各按各的顺序插，
+        # 互相等对方的唯一索引键 → 死锁，`OperationalError` 不会被下面的 `except IntegrityError` 接住
+        fresh = sorted(pk for pk in dict.fromkeys(pks) if pk not in already)
         if not fresh:
             return 0
         # 走 ORM 实例而不是 core `insert()`：`read_time` 的 `default_factory`
         # 和主键的雪花 `default` 都挂在映射上，core 批量插入拿不到前者。
-        db.add_all([NotificationRead(notification_id=pk, user_id=user_id) for pk in fresh])
-        await db.flush()
-        return len(fresh)
+        # 🔴 「先查再插」在并发下有窗口（#498）：铃铛点一行和读者抽屉各发一次，或「全部已读」撞上单条已读，
+        # 后到的那个查的时候对方还没提交、插的时候撞 `uq_notification_read` → IntegrityError → 500；
+        # 「全部已读」整批回滚、红点还在。所以插入包保存点，撞了就重查差集、逐行插，撞约束的当已读
+        try:
+            async with db.begin_nested():
+                db.add_all([NotificationRead(notification_id=pk, user_id=user_id) for pk in fresh])
+                await db.flush()
+            return len(fresh)
+        except IntegrityError:
+            pass
+        already = set((await self.get_read_map(db, user_id, fresh)).keys())
+        inserted = 0
+        for pk in fresh:
+            if pk in already:
+                continue
+            try:
+                async with db.begin_nested():
+                    db.add(NotificationRead(notification_id=pk, user_id=user_id))
+                    await db.flush()
+                inserted += 1
+            except IntegrityError:
+                continue  # 对方刚插了这一行：已读就是已读
+        return inserted
 
     async def get_explicit_ack_ids(self, db: AsyncSession, pks: Sequence[int]) -> set[int]:
         """
@@ -240,8 +269,10 @@ class CRUDNotification(DataScopedCRUD[Notification]):
         needs_ack = explicit_ack_clause()
         if not pks or needs_ack is None:
             return set()
-        stmt = select(Notification.id).where(Notification.id.in_(list(pks)), needs_ack)
-        return set((await db.scalars(stmt)).all())
+        out: set[int] = set()
+        for batch in batched(dict.fromkeys(pks), IN_BATCH):
+            out.update((await db.scalars(select(Notification.id).where(Notification.id.in_(batch), needs_ack))).all())
+        return out
 
     async def get_unread_ids(self, db: AsyncSession, viewer: Viewer) -> list[int]:
         """
@@ -260,6 +291,61 @@ class CRUDNotification(DataScopedCRUD[Notification]):
             filters.append(~needs_ack)
         stmt = select(Notification.id).where(*filters)
         return [row[0] for row in (await db.execute(stmt)).all()]
+
+    async def get_own_ids(
+        self, db: AsyncSession, viewer: Viewer, pks: Sequence[int] | None = None, *, read_only: bool = False
+    ) -> list[int]:
+        """
+        这个人**能删**的通知 ID：只有点名发给他本人的那几行（#449）
+
+        🔴 不能复用 `visible_to`：它包含广播（`recipient_id IS NULL`）—— 公告、每日问候、手动全员发都是
+        **全员共用的一行**，删掉就是所有人一起看不到。定向发送按收件人每人一行（`notification_service.send`
+        里 fan-out），删自己那一行不影响任何人
+
+        :param db: 数据库会话
+        :param viewer: 看的人
+        :param pks: 只在这批里挑；`None` 表示不限
+        :param read_only: 只要已读的（「清空已读」）
+        :return:
+        """
+        filters: list[ColumnElement[bool]] = [Notification.recipient_id == viewer.id, Notification.deleted == 0]
+        if read_only:
+            filters.append(~_unread(viewer))
+        if pks is None:
+            return list((await db.scalars(select(Notification.id).where(*filters))).all())
+        out: list[int] = []
+        for batch in batched(dict.fromkeys(pks), IN_BATCH):
+            out.extend((await db.scalars(select(Notification.id).where(*filters, Notification.id.in_(batch)))).all())
+        return out
+
+    async def delete_own(self, db: AsyncSession, pks: Sequence[int]) -> int:
+        """
+        逻辑删除这批通知 + 清掉它们的已读标记。**调用方负责先用 `get_own_ids` 过滤**
+
+        :param db: 数据库会话
+        :param pks: 通知 ID 列表
+        :return: 删除的行数
+        """
+        await self.delete_reads(db, pks)
+        return await self._soft_delete(db, pks)
+
+    async def _soft_delete(self, db: AsyncSession, pks: Sequence[int]) -> int:
+        """按 ID 逻辑删除，IN 列表分批（见 `IN_BATCH`）"""
+        count = 0
+        deleted_at = timezone.now()
+        for batch in batched(dict.fromkeys(pks), IN_BATCH):
+            count += await self.delete_model_by_column(
+                db,
+                allow_multiple=True,
+                logical_deletion=True,
+                deleted_flag_column='deleted',
+                deleted_flag_value=self.model.id,
+                deleted_at_column='deleted_time',
+                deleted_at_factory=deleted_at,
+                id__in=list(batch),
+                deleted=0,
+            )
+        return count
 
     async def get_ids_by_sources(self, db: AsyncSession, sources: Sequence[str]) -> dict[str, int]:
         """
@@ -328,20 +414,8 @@ class CRUDNotification(DataScopedCRUD[Notification]):
                 )
             ).all()
         )
-        if not pks:
-            return 0
         await self.delete_reads(db, pks)
-        return await self.delete_model_by_column(
-            db,
-            allow_multiple=True,
-            logical_deletion=True,
-            deleted_flag_column='deleted',
-            deleted_flag_value=self.model.id,
-            deleted_at_column='deleted_time',
-            deleted_at_factory=timezone.now(),
-            id__in=pks,
-            deleted=0,
-        )
+        return await self._soft_delete(db, pks)
 
     async def delete_reads(self, db: AsyncSession, pks: Sequence[int]) -> int:
         """
@@ -351,10 +425,11 @@ class CRUDNotification(DataScopedCRUD[Notification]):
         :param pks: 通知 ID 列表
         :return:
         """
-        if not pks:
-            return 0
-        result = await db.execute(delete(NotificationRead).where(NotificationRead.notification_id.in_(pks)))
-        return result.rowcount or 0
+        count = 0
+        for batch in batched(dict.fromkeys(pks), IN_BATCH):
+            result = await db.execute(delete(NotificationRead).where(NotificationRead.notification_id.in_(batch)))
+            count += result.rowcount or 0
+        return count
 
 
 notification_dao: CRUDNotification = CRUDNotification(Notification)
