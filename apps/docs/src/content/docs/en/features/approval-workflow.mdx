@@ -144,7 +144,7 @@ Every state change first claims the request with `UPDATE wf_instance SET version
 
 Form approvals need no code. For a business table, implement `WorkflowBizHandler` in [`handler.py`](https://github.com/yile2020/fastapi-react-admin/blob/main/apps/api/backend/plugin/workflow/handler.py), call `register_handler()`, and start the request with `runtime_service.start_for_biz()` inside your own transaction. `on_finished` runs inside the approval transaction and should only update business state. Five webhook events (`workflow.instance.started` / `approved` / `rejected` / `withdrawn` / `terminated`) are available through the [open API](/en/features/open-api/) and deliberately omit form contents. Approval notifications are routed like any other kind — see [Notifications](/en/features/notifications/).
 
-The plugin also has optional AI features (pre-review, generating a definition from one sentence, filling the form from a document, approving from chat, and data-gated auto-approval on or-sign nodes); see [AI assistant](/en/features/ai-assistant/). Pre-review, form filling and definition generation take their model from `.env` (`LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`, an OpenAI-compatible endpoint with `/v1` in the URL) and do not need the AI assistant plugin.
+The plugin also has optional AI features: pre-review, generating a definition from one sentence, filling the form from a document, and data-gated auto-approval on or-sign nodes. Pre-review, form filling and definition generation take their model from `.env` (`LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`, an OpenAI-compatible endpoint with `/v1` in the URL). The to-do list, request details and approve / reject / transfer are also exposed as MCP tools, so an external agent hub can look things up and start actions for the signed-in person; writes must be confirmed by that person on the web. See [MCP access](/en/features/ai-assistant/).
 
 ## Troubleshooting
 
@@ -195,11 +195,14 @@ Cause: the person is already an approver of this step in the current round (incl
 
 ## Settings
 
-Most approval behaviour is configured **per workflow and per node** in the designer (approval mode, timeout reminders and auto-actions, field permissions, AI nodes), not as global switches. There is one global switch, in `.env`; restart the backend after changing it:
+Most approval behaviour is configured **per workflow and per node** in the designer (approval mode, timeout reminders and auto-actions, field permissions, AI nodes), not as global switches. The global settings live in `.env`; restart the backend after changing them:
 
 | Key | Default | Notes |
 |---|---|---|
 | `WORKFLOW_AI_APPROVE_ENABLED` | `true` | Master switch for AI auto-approval. `false` stops AI auto-approval in every workflow while AI pre-review keeps giving suggestions. Even when on it only *allows* it: the node has to enable it, and there must be enough data for that workflow × model before the AI actually approves on someone's behalf |
+| `WORKFLOW_AI_REVIEW_ENGINE` | `llm` | Who runs AI pre-review. `llm` calls the model configured in `LLM_*`; `external` hands it to an external review engine: submitting a request emits the webhook event `workflow.ai_review.requested` (only `review_id` / `instance_id`), and the engine reads the material and returns its verdict over MCP (tools `wf_review_request_get` / `wf_review_submit`). The verdict is still only advice; auto-approval is still decided here |
+| `WORKFLOW_AI_REVIEW_ENGINE_MCP_CLIENT` | empty | The `client_id` of the MCP credential that is the review engine. That credential acts for no user and can only call the two tools above. Choosing `external` without setting it fails the pre-review immediately |
+| `WORKFLOW_AI_REVIEW_ENGINE_TIMEOUT_MINUTES` | `30` | How long to wait for the external engine. Past it, the pre-review fails as a model timeout and approvers can retry |
 
 ## Source code
 

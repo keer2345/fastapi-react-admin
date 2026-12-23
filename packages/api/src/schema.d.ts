@@ -3528,259 +3528,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/ai/chat/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 发起一轮对话（SSE 流式） */
-        post: operations["chat_stream_api_v1_ai_chat_stream_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/chat/tools/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 确认执行一个变更类工具（SSE 流式） */
-        post: operations["confirm_tool_api_v1_ai_chat_tools_confirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/chat/tools/confirm/{token}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看一个待确认的变更（只读，不消费令牌） */
-        get: operations["get_pending_api_v1_ai_chat_tools_confirm__token__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/conversations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页获取我的会话 */
-        get: operations["get_my_conversations_api_v1_ai_conversations_get"];
-        put?: never;
-        /** 新建会话 */
-        post: operations["create_conversation_api_v1_ai_conversations_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/conversations/{pk}/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 获取会话消息 */
-        get: operations["get_conversation_messages_api_v1_ai_conversations__pk__messages_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/conversations/{pk}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 重命名会话 */
-        put: operations["update_conversation_api_v1_ai_conversations__pk__put"];
-        post?: never;
-        /** 删除会话 */
-        delete: operations["delete_conversation_api_v1_ai_conversations__pk__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/providers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页获取模型供应商 */
-        get: operations["get_providers_paginated_api_v1_ai_providers_get"];
-        put?: never;
-        /** 创建模型供应商 */
-        post: operations["create_provider_api_v1_ai_providers_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/providers/{pk}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 获取模型供应商详情 */
-        get: operations["get_provider_api_v1_ai_providers__pk__get"];
-        /** 更新模型供应商 */
-        put: operations["update_provider_api_v1_ai_providers__pk__put"];
-        post?: never;
-        /** 删除模型供应商 */
-        delete: operations["delete_provider_api_v1_ai_providers__pk__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/providers/{pk}/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 测试模型供应商连通性 */
-        post: operations["test_provider_api_v1_ai_providers__pk__test_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/tools": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 获取我能调用的工具清单
-         * @description 返回的是**当前用户**能调用的那些。
-         *
-         *     这个接口存在的理由不只是展示：排查"为什么 AI 说它没有这个能力"时，
-         *     第一步就是看这里有没有那个工具——分不清是"没注册"、"域没开"还是"没权限"
-         *     的话，这类问题只能靠猜。
-         */
-        get: operations["get_my_tools_api_v1_ai_tools_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/tools/logs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页获取 AI 工具调用日志 */
-        get: operations["get_tool_logs_api_v1_ai_tools_logs_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/mcp-clients": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页获取 MCP 凭据 */
-        get: operations["get_mcp_clients_paginated_api_v1_ai_mcp_clients_get"];
-        put?: never;
-        /** 新建 MCP 凭据（明文令牌只在这次响应里出现） */
-        post: operations["create_mcp_client_api_v1_ai_mcp_clients_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/mcp-clients/{pk}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 获取 MCP 凭据详情 */
-        get: operations["get_mcp_client_api_v1_ai_mcp_clients__pk__get"];
-        /** 更新 MCP 凭据 */
-        put: operations["update_mcp_client_api_v1_ai_mcp_clients__pk__put"];
-        post?: never;
-        /** 删除 MCP 凭据 */
-        delete: operations["delete_mcp_client_api_v1_ai_mcp_clients__pk__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ai/mcp-clients/{pk}/rotate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 重新生成 MCP 令牌（旧令牌立即失效） */
-        post: operations["rotate_mcp_client_token_api_v1_ai_mcp_clients__pk__rotate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/emails/captcha": {
         parameters: {
             query?: never;
@@ -3792,182 +3539,6 @@ export interface paths {
         put?: never;
         /** 发送电子邮件验证码 */
         post: operations["send_email_captcha_api_v1_emails_captcha_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oauth2/me/bindings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 获取用户已绑定的社交账号 */
-        get: operations["get_user_bindings_api_v1_oauth2_me_bindings_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oauth2/me/binding": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 获取绑定授权链接 */
-        get: operations["get_binding_auth_url_api_v1_oauth2_me_binding_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oauth2/me/reauth": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 获取重新验证身份的授权链接 */
-        get: operations["get_reauth_auth_url_api_v1_oauth2_me_reauth_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oauth2/me/unbinding": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** 解绑用户社交账号 */
-        delete: operations["unbinding_user_api_v1_oauth2_me_unbinding_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oauth2/github": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 获取 Github 授权链接 */
-        get: operations["get_github_oauth2_url_api_v1_oauth2_github_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oauth2/github/authorize": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 跳转到授权页（下发 state cookie） */
-        get: operations["github_oauth2_authorize_api_v1_oauth2_github_authorize_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oauth2/github/callback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Github 授权自动重定向
-         * @description Github 授权后，自动重定向到当前地址并获取用户信息，通过用户信息自动创建系统用户
-         */
-        get: operations["github_oauth2_callback_api_v1_oauth2_github_callback_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oauth2/google": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 获取 google 授权链接 */
-        get: operations["get_google_oauth2_url_api_v1_oauth2_google_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oauth2/google/authorize": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 跳转到授权页（下发 state cookie） */
-        get: operations["google_oauth2_authorize_api_v1_oauth2_google_authorize_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/oauth2/google/callback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * google 授权自动重定向
-         * @description google 授权后，自动重定向到当前地址并获取用户信息，通过用户信息自动创建系统用户
-         */
-        get: operations["google_oauth2_callback_api_v1_oauth2_google_callback_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4263,6 +3834,590 @@ export interface paths {
         put?: never;
         /** 重发一条 Webhook 投递 */
         post: operations["resend_webhook_delivery_api_v1_open_webhook_deliveries__pk__resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 获取我能调用的工具清单
+         * @description 返回的是**当前用户**能调用的那些。
+         *
+         *     这个接口存在的理由不只是展示：排查"为什么 AI 说它没有这个能力"时，
+         *     第一步就是看这里有没有那个工具——分不清是"没注册"、"域没开"还是"没权限"
+         *     的话，这类问题只能靠猜。
+         */
+        get: operations["get_my_tools_api_v1_mcp_tools_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/tools/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页获取 AI 工具调用日志 */
+        get: operations["get_tool_logs_api_v1_mcp_tools_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 分页获取 MCP 凭据
+         * @deprecated
+         */
+        get: operations["get_mcp_clients_paginated_api_v1_mcp_clients_get"];
+        put?: never;
+        /**
+         * 新建 MCP 凭据（明文令牌只在这次响应里出现）
+         * @deprecated
+         */
+        post: operations["create_mcp_client_api_v1_mcp_clients_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/clients/{pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 获取 MCP 凭据详情
+         * @deprecated
+         */
+        get: operations["get_mcp_client_api_v1_mcp_clients__pk__get"];
+        /**
+         * 更新 MCP 凭据
+         * @deprecated
+         */
+        put: operations["update_mcp_client_api_v1_mcp_clients__pk__put"];
+        post?: never;
+        /**
+         * 删除 MCP 凭据
+         * @deprecated
+         */
+        delete: operations["delete_mcp_client_api_v1_mcp_clients__pk__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/clients/{pk}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 重新生成 MCP 令牌（旧令牌立即失效）
+         * @deprecated
+         */
+        post: operations["rotate_mcp_client_token_api_v1_mcp_clients__pk__rotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 确认执行一个变更类工具（SSE 流式） */
+        post: operations["confirm_tool_api_v1_mcp_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/confirm/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查看一个待确认的变更（只读，不消费令牌） */
+        get: operations["get_pending_api_v1_mcp_confirm__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/open-apps/{pk}/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 修改能力开放应用的 MCP 配置 */
+        put: operations["update_open_app_mcp_api_v1_open_apps__pk__mcp_put"];
+        /** 给能力开放应用开通 MCP（明文令牌只在这次响应里出现） */
+        post: operations["enable_open_app_mcp_api_v1_open_apps__pk__mcp_post"];
+        /** 撤销能力开放应用的 MCP（令牌立即失效，开放接口不受影响） */
+        delete: operations["revoke_open_app_mcp_api_v1_open_apps__pk__mcp_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/open-apps/{pk}/mcp/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 重新生成能力开放应用的 MCP 令牌（旧令牌立即失效） */
+        post: operations["rotate_open_app_mcp_token_api_v1_open_apps__pk__mcp_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 获取我能调用的工具清单
+         * @deprecated
+         * @description 返回的是**当前用户**能调用的那些。
+         *
+         *     这个接口存在的理由不只是展示：排查"为什么 AI 说它没有这个能力"时，
+         *     第一步就是看这里有没有那个工具——分不清是"没注册"、"域没开"还是"没权限"
+         *     的话，这类问题只能靠猜。
+         */
+        get: operations["get_my_tools_api_v1_ai_tools_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/tools/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 分页获取 AI 工具调用日志
+         * @deprecated
+         */
+        get: operations["get_tool_logs_api_v1_ai_tools_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/mcp-clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 分页获取 MCP 凭据
+         * @deprecated
+         */
+        get: operations["get_mcp_clients_paginated_api_v1_ai_mcp_clients_get"];
+        put?: never;
+        /**
+         * 新建 MCP 凭据（明文令牌只在这次响应里出现）
+         * @deprecated
+         */
+        post: operations["create_mcp_client_api_v1_ai_mcp_clients_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/mcp-clients/{pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 获取 MCP 凭据详情
+         * @deprecated
+         */
+        get: operations["get_mcp_client_api_v1_ai_mcp_clients__pk__get"];
+        /**
+         * 更新 MCP 凭据
+         * @deprecated
+         */
+        put: operations["update_mcp_client_api_v1_ai_mcp_clients__pk__put"];
+        post?: never;
+        /**
+         * 删除 MCP 凭据
+         * @deprecated
+         */
+        delete: operations["delete_mcp_client_api_v1_ai_mcp_clients__pk__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/mcp-clients/{pk}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 重新生成 MCP 令牌（旧令牌立即失效）
+         * @deprecated
+         */
+        post: operations["rotate_mcp_client_token_api_v1_ai_mcp_clients__pk__rotate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/chat/tools/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 确认执行一个变更类工具（SSE 流式）
+         * @deprecated
+         */
+        post: operations["confirm_tool_api_v1_ai_chat_tools_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/chat/tools/confirm/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查看一个待确认的变更（只读，不消费令牌）
+         * @deprecated
+         */
+        get: operations["get_pending_api_v1_ai_chat_tools_confirm__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/me/bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取用户已绑定的社交账号 */
+        get: operations["get_user_bindings_api_v1_oauth2_me_bindings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/me/binding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取绑定授权链接 */
+        get: operations["get_binding_auth_url_api_v1_oauth2_me_binding_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/me/reauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取重新验证身份的授权链接 */
+        get: operations["get_reauth_auth_url_api_v1_oauth2_me_reauth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/me/unbinding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 解绑用户社交账号 */
+        delete: operations["unbinding_user_api_v1_oauth2_me_unbinding_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/github": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取 Github 授权链接 */
+        get: operations["get_github_oauth2_url_api_v1_oauth2_github_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/github/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 跳转到授权页（下发 state cookie） */
+        get: operations["github_oauth2_authorize_api_v1_oauth2_github_authorize_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/github/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Github 授权自动重定向
+         * @description Github 授权后，自动重定向到当前地址并获取用户信息，通过用户信息自动创建系统用户
+         */
+        get: operations["github_oauth2_callback_api_v1_oauth2_github_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取 google 授权链接 */
+        get: operations["get_google_oauth2_url_api_v1_oauth2_google_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/google/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 跳转到授权页（下发 state cookie） */
+        get: operations["google_oauth2_authorize_api_v1_oauth2_google_authorize_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * google 授权自动重定向
+         * @description google 授权后，自动重定向到当前地址并获取用户信息，通过用户信息自动创建系统用户
+         */
+        get: operations["google_oauth2_callback_api_v1_oauth2_google_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/oidc/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 登录页问：配没配企业账号登录 */
+        get: operations["oidc_enabled_api_v1_oauth2_oidc_enabled_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/oidc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取企业账号（OIDC）登录链接 */
+        get: operations["get_oidc_url_api_v1_oauth2_oidc_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/oidc/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 跳转到 IdP（下发 state cookie） */
+        get: operations["oidc_authorize_api_v1_oauth2_oidc_authorize_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth2/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 企业账号（OIDC）授权回调 */
+        get: operations["oidc_callback_api_v1_oauth2_oidc_callback_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4826,22 +4981,6 @@ export interface components {
             duration_ms: number;
         };
         /**
-         * ChatParam
-         * @description 发起一轮对话
-         */
-        ChatParam: {
-            /**
-             * Conversation Id
-             * @description 会话 ID
-             */
-            conversation_id: string | number;
-            /**
-             * Content
-             * @description 用户输入
-             */
-            content: string;
-        };
-        /**
          * ConfirmToolParam
          * @description 确认执行一个变更类工具
          */
@@ -4900,7 +5039,7 @@ export interface components {
             name: string;
             /**
              * Act As
-             * @description 可代表的用户名；"*" 表示任何普通用户
+             * @description 可代表的用户名；"*" 表示任何普通用户。只有配置点名的审核引擎凭据留空（它不代表任何人）
              */
             act_as: string[];
             /**
@@ -4941,75 +5080,6 @@ export interface components {
              * @description 凭据标识（建后不可改）
              */
             client_id: string;
-        };
-        /**
-         * CreateAiProviderParam
-         * @description 创建 AI 供应商参数
-         */
-        CreateAiProviderParam: {
-            /**
-             * Name
-             * @description 供应商名称
-             */
-            name: string;
-            /** @description 类型（openai/deepseek/qwen/glm/custom） */
-            provider_type: components["schemas"]["ProviderType"];
-            /**
-             * Base Url
-             * @description OpenAI 兼容接口地址，必须带 /v1，如 https://api.deepseek.com/v1
-             */
-            base_url: string;
-            /**
-             * Model
-             * @description 默认模型名
-             */
-            model: string;
-            /**
-             * Timeout
-             * @description 请求超时（秒）
-             * @default 120
-             */
-            timeout: number;
-            /**
-             * Verify Ssl
-             * @description 是否校验 TLS 证书（内网自签证书需要关掉）
-             * @default true
-             */
-            verify_ssl: boolean;
-            /**
-             * Max Retries
-             * @description 失败重试次数
-             * @default 1
-             */
-            max_retries: number;
-            /**
-             * Use Proxy
-             * @description 是否走系统代理（内网网关按实际可达路径选，配错表现为纯超时）
-             * @default false
-             */
-            use_proxy: boolean;
-            /**
-             * Is Default
-             * @description 是否默认供应商
-             * @default false
-             */
-            is_default: boolean;
-            /**
-             * Status
-             * @description 状态（0：停用、1：正常）
-             * @default 1
-             */
-            status: number;
-            /**
-             * Remark
-             * @description 备注
-             */
-            remark?: string | null;
-            /**
-             * Api Key
-             * @description API Key（明文，只在这一次请求里出现，落库即加密）
-             */
-            api_key: string;
         };
         /**
          * CreateBotParam
@@ -5085,23 +5155,6 @@ export interface components {
              * @description 备注
              */
             remark?: string | null;
-        };
-        /**
-         * CreateConversationParam
-         * @description 新建会话参数
-         */
-        CreateConversationParam: {
-            /**
-             * Title
-             * @description 会话标题
-             * @default 新对话
-             */
-            title: string;
-            /**
-             * Provider Id
-             * @description 指定供应商；不传则用默认供应商
-             */
-            provider_id?: string | number | null;
         };
         /**
          * CreateDataRuleParam
@@ -5466,9 +5519,9 @@ export interface components {
             name: string;
             /**
              * Scopes
-             * @description 授权调用的开放接口（scope），至少一个
+             * @description 授权调用的开放接口（scope）；开通开放接口时至少一个
              */
-            scopes: string[];
+            scopes?: string[];
             /**
              * Ip Whitelist
              * @description 来源 IP 白名单（IP 或 CIDR）；不填表示不限
@@ -5500,6 +5553,12 @@ export interface components {
              * @description 应用编码（大写字母开头，建后不可改）
              */
             code: string;
+            /**
+             * Open Api Enabled
+             * @description 是否开通开放接口（AK/SK 签名）。不开通就不发 SK —— 只接 MCP 的应用在「MCP」里开通
+             * @default true
+             */
+            open_api_enabled: boolean;
         };
         /**
          * CreateRoleParam
@@ -6110,6 +6169,45 @@ export interface components {
             ai_filled?: string[];
         };
         /**
+         * EnableOpenAppMcpParam
+         * @description 给应用开通 MCP（发令牌）
+         */
+        EnableOpenAppMcpParam: {
+            /**
+             * Act As
+             * @description 可代表的用户名；"*" 表示任何普通用户。只有配置点名的审核引擎凭据留空（它不代表任何人）
+             */
+            act_as: string[];
+            /**
+             * Allow Superuser
+             * @description 是否允许代表超级管理员（默认不允许）
+             * @default false
+             */
+            allow_superuser: boolean;
+            /**
+             * Allow Write
+             * @description 是否允许发起写操作（默认不允许；允许后也只预演，须被代表的人本人在网页确认）
+             * @default false
+             */
+            allow_write: boolean;
+            /**
+             * Tools
+             * @description 工具白名单；不填表示不限（只能收窄，不能放大）
+             */
+            tools?: string[] | null;
+            /**
+             * Enabled
+             * @description 是否启用 MCP（停用后令牌立即失效，重新启用即恢复）
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Client Id
+             * @description 凭据标识（审计里显示为 mcp:<标识>，开通后不可改）；不填取应用编码的小写
+             */
+            client_id?: string | null;
+        };
+        /**
          * FileType
          * @description 文件分类
          *
@@ -6120,7 +6218,7 @@ export interface components {
         FileType: "image" | "document" | "video" | "audio" | "archive" | "other";
         /**
          * GetAiMcpClientDetail
-         * @description MCP 凭据详情
+         * @description MCP 凭据详情（旧接口；`id` 是它所在应用的 ID）
          *
          *     🔴 **没有令牌，也没有令牌哈希** —— 只有 `token_hint` 给人辨认。
          *     哈希虽然不能直接用，但出现在响应里就会进操作日志、进浏览器缓存，没有任何理由让它出门。
@@ -6133,7 +6231,7 @@ export interface components {
             name: string;
             /**
              * Act As
-             * @description 可代表的用户名；"*" 表示任何普通用户
+             * @description 可代表的用户名；"*" 表示任何普通用户。只有配置点名的审核引擎凭据留空（它不代表任何人）
              */
             act_as: string[];
             /**
@@ -6189,90 +6287,6 @@ export interface components {
              * @description 最近一次成功鉴权的时间
              */
             last_used_time?: string | null;
-            /**
-             * Created Time
-             * Format: date-time
-             * @description 创建时间
-             */
-            created_time: string;
-        };
-        /**
-         * GetAiProviderDetail
-         * @description AI 供应商详情
-         *
-         *     🔴 **这里没有 `api_key` 也没有 `api_key_cipher`，是刻意的。**
-         *     密文一旦出现在任何响应里，它就和明文一样值钱了（拿到密文 + 一次代码泄露 = 明文）。
-         *     前端要展示的只有掩码。想改密钥就重新填一次，没有"回显"这回事 —— 同密码字段。
-         */
-        GetAiProviderDetail: {
-            /**
-             * Name
-             * @description 供应商名称
-             */
-            name: string;
-            /** @description 类型（openai/deepseek/qwen/glm/custom） */
-            provider_type: components["schemas"]["ProviderType"];
-            /**
-             * Base Url
-             * @description OpenAI 兼容接口地址，必须带 /v1，如 https://api.deepseek.com/v1
-             */
-            base_url: string;
-            /**
-             * Model
-             * @description 默认模型名
-             */
-            model: string;
-            /**
-             * Timeout
-             * @description 请求超时（秒）
-             * @default 120
-             */
-            timeout: number;
-            /**
-             * Verify Ssl
-             * @description 是否校验 TLS 证书（内网自签证书需要关掉）
-             * @default true
-             */
-            verify_ssl: boolean;
-            /**
-             * Max Retries
-             * @description 失败重试次数
-             * @default 1
-             */
-            max_retries: number;
-            /**
-             * Use Proxy
-             * @description 是否走系统代理（内网网关按实际可达路径选，配错表现为纯超时）
-             * @default false
-             */
-            use_proxy: boolean;
-            /**
-             * Is Default
-             * @description 是否默认供应商
-             * @default false
-             */
-            is_default: boolean;
-            /**
-             * Status
-             * @description 状态（0：停用、1：正常）
-             * @default 1
-             */
-            status: number;
-            /**
-             * Remark
-             * @description 备注
-             */
-            remark?: string | null;
-            /**
-             * Id
-             * @description 供应商 ID
-             */
-            id: string | number;
-            /**
-             * Api Key Mask
-             * @description API Key 掩码（仅展示）
-             */
-            api_key_mask: string;
             /**
              * Created Time
              * Format: date-time
@@ -6425,38 +6439,6 @@ export interface components {
              * @description 密钥是否已配置；仅表示数据库中有值
              */
             readonly is_configured: boolean;
-        };
-        /**
-         * GetConversationDetail
-         * @description 会话详情
-         */
-        GetConversationDetail: {
-            /**
-             * Id
-             * @description 会话 ID
-             */
-            id: string | number;
-            /**
-             * Title
-             * @description 会话标题
-             */
-            title: string;
-            /**
-             * Provider Id
-             * @description 供应商 ID
-             */
-            provider_id?: number | null;
-            /**
-             * Created Time
-             * Format: date-time
-             * @description 创建时间
-             */
-            created_time: string;
-            /**
-             * Updated Time
-             * @description 更新时间
-             */
-            updated_time?: string | null;
         };
         /**
          * GetCurrentUserInfoWithRelationDetail
@@ -7654,38 +7636,6 @@ export interface components {
             children?: components["schemas"]["GetMenuTree"][] | null;
         };
         /**
-         * GetMessageDetail
-         * @description 消息详情
-         */
-        GetMessageDetail: {
-            /**
-             * Id
-             * @description 消息 ID
-             */
-            id: string | number;
-            /**
-             * Role
-             * @description 角色（user/assistant/tool）
-             */
-            role: string;
-            /**
-             * Content
-             * @description 文本内容
-             */
-            content: string;
-            /**
-             * Tool Calls
-             * @description 工具调用 JSON
-             */
-            tool_calls?: string | null;
-            /**
-             * Created Time
-             * Format: date-time
-             * @description 创建时间
-             */
-            created_time: string;
-        };
-        /**
          * GetMfaEnrollToken
          * @description 登录过程中被强制绑定二次验证：绑完直接登录，恢复码**只在这一次**下发（字段名在操作日志的脱敏名单里）
          */
@@ -8402,9 +8352,9 @@ export interface components {
             name: string;
             /**
              * Scopes
-             * @description 授权调用的开放接口（scope），至少一个
+             * @description 授权调用的开放接口（scope）；开通开放接口时至少一个
              */
-            scopes: string[];
+            scopes?: string[];
             /**
              * Ip Whitelist
              * @description 来源 IP 白名单（IP 或 CIDR）；不填表示不限
@@ -8448,9 +8398,58 @@ export interface components {
             access_key: string;
             /**
              * Secret Hint
-             * @description Secret Key 前几位（只用于辨认）
+             * @description Secret Key 前几位（只用于辨认）；没发过 SK 时为空串
              */
             secret_hint: string;
+            /**
+             * Open Api Enabled
+             * @description 是否开通开放接口
+             * @default true
+             */
+            open_api_enabled: boolean;
+            /**
+             * Mcp Enabled
+             * @description 是否开通 MCP
+             * @default false
+             */
+            mcp_enabled: boolean;
+            /**
+             * Mcp Client Id
+             * @description MCP 凭据标识（审计里显示为 mcp:<标识>）；没开通过为空
+             */
+            mcp_client_id?: string | null;
+            /**
+             * Mcp Token Hint
+             * @description MCP 令牌前几位（只用于辨认）；没开通过为空
+             */
+            mcp_token_hint?: string | null;
+            /**
+             * Mcp Act As
+             * @description MCP 可代表的用户名；"*" 表示任何普通用户
+             */
+            mcp_act_as?: string[] | null;
+            /**
+             * Mcp Allow Superuser
+             * @description MCP 是否允许代表超级管理员
+             * @default false
+             */
+            mcp_allow_superuser: boolean;
+            /**
+             * Mcp Allow Write
+             * @description MCP 是否允许发起写操作（仍需本人在网页确认）
+             * @default false
+             */
+            mcp_allow_write: boolean;
+            /**
+             * Mcp Tools
+             * @description MCP 工具白名单；null 表示不限
+             */
+            mcp_tools?: string[] | null;
+            /**
+             * Mcp Last Used Time
+             * @description MCP 最近一次成功鉴权的时间
+             */
+            mcp_last_used_time?: string | null;
             /**
              * State
              * @description 派生状态：enabled / disabled / expired（过期由后端按失效时间算）
@@ -9524,9 +9523,9 @@ export interface components {
             id: string | number;
             /**
              * Conversation Id
-             * @description 会话 ID
+             * @description 网页对话的会话 ID（MCP 等没有会话的入口为空）
              */
-            conversation_id: number;
+            conversation_id?: number | null;
             /**
              * User Id
              * @description 发起人 ID
@@ -10291,7 +10290,7 @@ export interface components {
         IssuedAiMcpToken: {
             /**
              * Id
-             * @description 记录 ID
+             * @description 记录 ID（#515 起是应用的 ID）
              */
             id: string | number;
             /**
@@ -10330,9 +10329,9 @@ export interface components {
             access_key: string;
             /**
              * Secret Key
-             * @description 明文 Secret Key，只显示这一次
+             * @description 明文 Secret Key，只显示这一次；没开通开放接口时为空
              */
-            secret_key: string;
+            secret_key?: string | null;
         };
         /**
          * IssuedWebhookSecret
@@ -10522,6 +10521,13 @@ export interface components {
          * @enum {string}
          */
         NotificationChannel: "inapp" | "email" | "sms" | "bot";
+        /** OidcEnabled */
+        OidcEnabled: {
+            /** Enabled */
+            enabled: boolean;
+            /** Display Name */
+            display_name: string;
+        };
         /** OpenDeptOut */
         OpenDeptOut: {
             /**
@@ -10669,62 +10675,10 @@ export interface components {
             total_pages: number;
             links: components["schemas"]["_Links"];
         };
-        /** PageData[GetAiProviderDetail] */
-        PageData_GetAiProviderDetail_: {
-            /** Items */
-            items: components["schemas"]["GetAiProviderDetail"][];
-            /**
-             * Total
-             * @description 数据总条数
-             */
-            total: number;
-            /**
-             * Page
-             * @description 当前页码
-             */
-            page: number;
-            /**
-             * Size
-             * @description 每页数量
-             */
-            size: number;
-            /**
-             * Total Pages
-             * @description 总页数
-             */
-            total_pages: number;
-            links: components["schemas"]["_Links"];
-        };
         /** PageData[GetConfigDetail] */
         PageData_GetConfigDetail_: {
             /** Items */
             items: components["schemas"]["GetConfigDetail"][];
-            /**
-             * Total
-             * @description 数据总条数
-             */
-            total: number;
-            /**
-             * Page
-             * @description 当前页码
-             */
-            page: number;
-            /**
-             * Size
-             * @description 每页数量
-             */
-            size: number;
-            /**
-             * Total Pages
-             * @description 总页数
-             */
-            total_pages: number;
-            links: components["schemas"]["_Links"];
-        };
-        /** PageData[GetConversationDetail] */
-        PageData_GetConversationDetail_: {
-            /** Items */
-            items: components["schemas"]["GetConversationDetail"][];
             /**
              * Total
              * @description 数据总条数
@@ -11633,15 +11587,6 @@ export interface components {
             };
         };
         /**
-         * ProviderType
-         * @description 模型供应商类型
-         *
-         *     全部走 **OpenAI 兼容** 的 `/chat/completions`，所以这个枚举只影响默认值与界面展示，
-         *     不影响协议——内网自建网关（`CUSTOM`）和 DeepSeek 在代码路径上是同一条。
-         * @enum {string}
-         */
-        ProviderType: "openai" | "deepseek" | "qwen" | "glm" | "custom";
-        /**
          * PutUserPreferenceParam
          * @description 写一个偏好：整份覆盖，不做合并
          */
@@ -11888,22 +11833,6 @@ export interface components {
             msg: string;
             data: components["schemas"]["GetAiMcpClientDetail"];
         };
-        /** ResponseSchemaModel[GetAiProviderDetail] */
-        ResponseSchemaModel_GetAiProviderDetail_: {
-            /**
-             * Code
-             * @description 返回状态码
-             * @default 200
-             */
-            code: number;
-            /**
-             * Msg
-             * @description 返回信息
-             * @default 请求成功
-             */
-            msg: string;
-            data: components["schemas"]["GetAiProviderDetail"];
-        };
         /** ResponseSchemaModel[GetBotDetail] */
         ResponseSchemaModel_GetBotDetail_: {
             /**
@@ -11951,22 +11880,6 @@ export interface components {
              */
             msg: string;
             data: components["schemas"]["GetConfigDetail"];
-        };
-        /** ResponseSchemaModel[GetConversationDetail] */
-        ResponseSchemaModel_GetConversationDetail_: {
-            /**
-             * Code
-             * @description 返回状态码
-             * @default 200
-             */
-            code: number;
-            /**
-             * Msg
-             * @description 返回信息
-             * @default 请求成功
-             */
-            msg: string;
-            data: components["schemas"]["GetConversationDetail"];
         };
         /** ResponseSchemaModel[GetCurrentUserInfoWithRelationDetail] */
         ResponseSchemaModel_GetCurrentUserInfoWithRelationDetail_: {
@@ -12720,6 +12633,22 @@ export interface components {
             msg: string;
             data: components["schemas"]["MfaSetupInfo"];
         };
+        /** ResponseSchemaModel[OidcEnabled] */
+        ResponseSchemaModel_OidcEnabled_: {
+            /**
+             * Code
+             * @description 返回状态码
+             * @default 200
+             */
+            code: number;
+            /**
+             * Msg
+             * @description 返回信息
+             * @default 请求成功
+             */
+            msg: string;
+            data: components["schemas"]["OidcEnabled"];
+        };
         /** ResponseSchemaModel[PageData[GetAiMcpClientDetail]] */
         ResponseSchemaModel_PageData_GetAiMcpClientDetail__: {
             /**
@@ -12736,22 +12665,6 @@ export interface components {
             msg: string;
             data: components["schemas"]["PageData_GetAiMcpClientDetail_"];
         };
-        /** ResponseSchemaModel[PageData[GetAiProviderDetail]] */
-        ResponseSchemaModel_PageData_GetAiProviderDetail__: {
-            /**
-             * Code
-             * @description 返回状态码
-             * @default 200
-             */
-            code: number;
-            /**
-             * Msg
-             * @description 返回信息
-             * @default 请求成功
-             */
-            msg: string;
-            data: components["schemas"]["PageData_GetAiProviderDetail_"];
-        };
         /** ResponseSchemaModel[PageData[GetConfigDetail]] */
         ResponseSchemaModel_PageData_GetConfigDetail__: {
             /**
@@ -12767,22 +12680,6 @@ export interface components {
              */
             msg: string;
             data: components["schemas"]["PageData_GetConfigDetail_"];
-        };
-        /** ResponseSchemaModel[PageData[GetConversationDetail]] */
-        ResponseSchemaModel_PageData_GetConversationDetail__: {
-            /**
-             * Code
-             * @description 返回状态码
-             * @default 200
-             */
-            code: number;
-            /**
-             * Msg
-             * @description 返回信息
-             * @default 请求成功
-             */
-            msg: string;
-            data: components["schemas"]["PageData_GetConversationDetail_"];
         };
         /** ResponseSchemaModel[PageData[GetDataChangeDetail]] */
         ResponseSchemaModel_PageData_GetDataChangeDetail__: {
@@ -13312,22 +13209,6 @@ export interface components {
             msg: string;
             data: components["schemas"]["TaskSchedulerMeta"];
         };
-        /** ResponseSchemaModel[TestAiProviderResult] */
-        ResponseSchemaModel_TestAiProviderResult_: {
-            /**
-             * Code
-             * @description 返回状态码
-             * @default 200
-             */
-            code: number;
-            /**
-             * Msg
-             * @description 返回信息
-             * @default 请求成功
-             */
-            msg: string;
-            data: components["schemas"]["TestAiProviderResult"];
-        };
         /** ResponseSchemaModel[TestStorageResult] */
         ResponseSchemaModel_TestStorageResult_: {
             /**
@@ -13376,6 +13257,22 @@ export interface components {
             msg: string;
             /** Data */
             data: components["schemas"]["GetLoginToken"] | components["schemas"]["MfaChallenge"];
+        };
+        /** ResponseSchemaModel[Union[IssuedOpenSecret, NoneType]] */
+        ResponseSchemaModel_Union_IssuedOpenSecret__NoneType__: {
+            /**
+             * Code
+             * @description 返回状态码
+             * @default 200
+             */
+            code: number;
+            /**
+             * Msg
+             * @description 返回信息
+             * @default 请求成功
+             */
+            msg: string;
+            data: components["schemas"]["IssuedOpenSecret"] | null;
         };
         /** ResponseSchemaModel[Union[list[GetMenuTree], NoneType]] */
         ResponseSchemaModel_Union_list_GetMenuTree___NoneType__: {
@@ -13669,23 +13566,6 @@ export interface components {
             msg: string;
             /** Data */
             data: components["schemas"]["GetMenuTree"][];
-        };
-        /** ResponseSchemaModel[list[GetMessageDetail]] */
-        ResponseSchemaModel_list_GetMessageDetail__: {
-            /**
-             * Code
-             * @description 返回状态码
-             * @default 200
-             */
-            code: number;
-            /**
-             * Msg
-             * @description 返回信息
-             * @default 请求成功
-             */
-            msg: string;
-            /** Data */
-            data: components["schemas"]["GetMessageDetail"][];
         };
         /** ResponseSchemaModel[list[GetNoticeFeedDetail]] */
         ResponseSchemaModel_list_GetNoticeFeedDetail__: {
@@ -14419,27 +14299,6 @@ export interface components {
          */
         TaskSchedulerType: 0 | 1;
         /**
-         * TestAiProviderResult
-         * @description 连通性测试结果
-         */
-        TestAiProviderResult: {
-            /**
-             * Ok
-             * @description 是否连通
-             */
-            ok: boolean;
-            /**
-             * Message
-             * @description 结果说明
-             */
-            message: string;
-            /**
-             * Latency Ms
-             * @description 往返耗时（毫秒）
-             */
-            latency_ms?: number | null;
-        };
-        /**
          * TestSmsParam
          * @description 发测试短信：绕过业务模板，直接给厂商模板 ID 和厂商侧参数，真发一条
          */
@@ -14490,7 +14349,7 @@ export interface components {
             name: string;
             /**
              * Act As
-             * @description 可代表的用户名；"*" 表示任何普通用户
+             * @description 可代表的用户名；"*" 表示任何普通用户。只有配置点名的审核引擎凭据留空（它不代表任何人）
              */
             act_as: string[];
             /**
@@ -14526,75 +14385,6 @@ export interface components {
              * @description 备注
              */
             remark?: string | null;
-        };
-        /**
-         * UpdateAiProviderParam
-         * @description 更新 AI 供应商参数
-         */
-        UpdateAiProviderParam: {
-            /**
-             * Name
-             * @description 供应商名称
-             */
-            name: string;
-            /** @description 类型（openai/deepseek/qwen/glm/custom） */
-            provider_type: components["schemas"]["ProviderType"];
-            /**
-             * Base Url
-             * @description OpenAI 兼容接口地址，必须带 /v1，如 https://api.deepseek.com/v1
-             */
-            base_url: string;
-            /**
-             * Model
-             * @description 默认模型名
-             */
-            model: string;
-            /**
-             * Timeout
-             * @description 请求超时（秒）
-             * @default 120
-             */
-            timeout: number;
-            /**
-             * Verify Ssl
-             * @description 是否校验 TLS 证书（内网自签证书需要关掉）
-             * @default true
-             */
-            verify_ssl: boolean;
-            /**
-             * Max Retries
-             * @description 失败重试次数
-             * @default 1
-             */
-            max_retries: number;
-            /**
-             * Use Proxy
-             * @description 是否走系统代理（内网网关按实际可达路径选，配错表现为纯超时）
-             * @default false
-             */
-            use_proxy: boolean;
-            /**
-             * Is Default
-             * @description 是否默认供应商
-             * @default false
-             */
-            is_default: boolean;
-            /**
-             * Status
-             * @description 状态（0：停用、1：正常）
-             * @default 1
-             */
-            status: number;
-            /**
-             * Remark
-             * @description 备注
-             */
-            remark?: string | null;
-            /**
-             * Api Key
-             * @description API Key（留空表示不修改）
-             */
-            api_key?: string | null;
         };
         /**
          * UpdateBotParam
@@ -14732,17 +14522,6 @@ export interface components {
              * @description 参数配置 ID
              */
             id: number;
-        };
-        /**
-         * UpdateConversationParam
-         * @description 重命名会话
-         */
-        UpdateConversationParam: {
-            /**
-             * Title
-             * @description 会话标题
-             */
-            title: string;
         };
         /**
          * UpdateDataRuleParam
@@ -15073,8 +14852,42 @@ export interface components {
             audience?: components["schemas"]["NoticeAudienceEntry"][] | null;
         };
         /**
+         * UpdateOpenAppMcpParam
+         * @description 修改应用的 MCP 配置（不含标识：开通后不可改；不含令牌：换令牌走 `/token`）
+         */
+        UpdateOpenAppMcpParam: {
+            /**
+             * Act As
+             * @description 可代表的用户名；"*" 表示任何普通用户。只有配置点名的审核引擎凭据留空（它不代表任何人）
+             */
+            act_as: string[];
+            /**
+             * Allow Superuser
+             * @description 是否允许代表超级管理员（默认不允许）
+             * @default false
+             */
+            allow_superuser: boolean;
+            /**
+             * Allow Write
+             * @description 是否允许发起写操作（默认不允许；允许后也只预演，须被代表的人本人在网页确认）
+             * @default false
+             */
+            allow_write: boolean;
+            /**
+             * Tools
+             * @description 工具白名单；不填表示不限（只能收窄，不能放大）
+             */
+            tools?: string[] | null;
+            /**
+             * Enabled
+             * @description 是否启用 MCP（停用后令牌立即失效，重新启用即恢复）
+             * @default true
+             */
+            enabled: boolean;
+        };
+        /**
          * UpdateOpenAppParam
-         * @description 更新应用（不含编码：建后不可改；不含密钥：换密钥走「重置密钥」）
+         * @description 更新应用（不含编码：建后不可改；不含密钥：换密钥走「重置密钥」；不含 MCP：走 `/open-apps/{pk}/mcp`）
          */
         UpdateOpenAppParam: {
             /**
@@ -15084,9 +14897,9 @@ export interface components {
             name: string;
             /**
              * Scopes
-             * @description 授权调用的开放接口（scope），至少一个
+             * @description 授权调用的开放接口（scope）；开通开放接口时至少一个
              */
-            scopes: string[];
+            scopes?: string[];
             /**
              * Ip Whitelist
              * @description 来源 IP 白名单（IP 或 CIDR）；不填表示不限
@@ -15113,6 +14926,11 @@ export interface components {
              * @description 备注
              */
             remark?: string | null;
+            /**
+             * Open Api Enabled
+             * @description 是否开通开放接口；不传表示不变
+             */
+            open_api_enabled?: boolean | null;
         };
         /** UpdatePoliciesParam */
         UpdatePoliciesParam: {
@@ -15519,7 +15337,7 @@ export interface components {
          * @description 用户社交类型
          * @enum {string}
          */
-        UserSocialType: "Github" | "Google";
+        UserSocialType: "Github" | "Google" | "OIDC";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -23870,741 +23688,6 @@ export interface operations {
             };
         };
     };
-    chat_stream_api_v1_ai_chat_stream_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatParam"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    confirm_tool_api_v1_ai_chat_tools_confirm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfirmToolParam"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_pending_api_v1_ai_chat_tools_confirm__token__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 确认令牌 */
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_dict_str__Any__"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_my_conversations_api_v1_ai_conversations_get: {
-        parameters: {
-            query?: {
-                /** @description 会话标题 */
-                title?: string | null;
-                /** @description 页码 */
-                page?: number;
-                /** @description 每页数量 */
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_PageData_GetConversationDetail__"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_conversation_api_v1_ai_conversations_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateConversationParam"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_GetConversationDetail_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_conversation_messages_api_v1_ai_conversations__pk__messages_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 会话 ID */
-                pk: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_list_GetMessageDetail__"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_conversation_api_v1_ai_conversations__pk__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 会话 ID */
-                pk: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateConversationParam"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseModel"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_conversation_api_v1_ai_conversations__pk__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 会话 ID */
-                pk: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseModel"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_providers_paginated_api_v1_ai_providers_get: {
-        parameters: {
-            query?: {
-                /** @description 供应商名称 */
-                name?: string | null;
-                /** @description 状态 */
-                status?: number | null;
-                /** @description 页码 */
-                page?: number;
-                /** @description 每页数量 */
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_PageData_GetAiProviderDetail__"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_provider_api_v1_ai_providers_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateAiProviderParam"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseModel"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_provider_api_v1_ai_providers__pk__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 供应商 ID */
-                pk: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_GetAiProviderDetail_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_provider_api_v1_ai_providers__pk__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 供应商 ID */
-                pk: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateAiProviderParam"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseModel"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_provider_api_v1_ai_providers__pk__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 供应商 ID */
-                pk: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseModel"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    test_provider_api_v1_ai_providers__pk__test_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 供应商 ID */
-                pk: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_TestAiProviderResult_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_my_tools_api_v1_ai_tools_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_list_GetToolDetail__"];
-                };
-            };
-        };
-    };
-    get_tool_logs_api_v1_ai_tools_logs_get: {
-        parameters: {
-            query?: {
-                /** @description 工具名 */
-                tool_name?: string | null;
-                /** @description 状态（0：成功、1：失败、2：无权限、3：待确认、4：已取消） */
-                status?: number | null;
-                /** @description 调用时间起 */
-                start_time?: string | null;
-                /** @description 调用时间止 */
-                end_time?: string | null;
-                /** @description 页码 */
-                page?: number;
-                /** @description 每页数量 */
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_PageData_GetToolInvocationDetail__"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_mcp_clients_paginated_api_v1_ai_mcp_clients_get: {
-        parameters: {
-            query?: {
-                /** @description 外部系统名称 */
-                name?: string | null;
-                /** @description 状态 */
-                status?: number | null;
-                /** @description 页码 */
-                page?: number;
-                /** @description 每页数量 */
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_PageData_GetAiMcpClientDetail__"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_mcp_client_api_v1_ai_mcp_clients_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateAiMcpClientParam"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_IssuedAiMcpToken_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_mcp_client_api_v1_ai_mcp_clients__pk__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 记录 ID */
-                pk: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_GetAiMcpClientDetail_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_mcp_client_api_v1_ai_mcp_clients__pk__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 记录 ID */
-                pk: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateAiMcpClientParam"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseModel"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_mcp_client_api_v1_ai_mcp_clients__pk__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 记录 ID */
-                pk: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseModel"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    rotate_mcp_client_token_api_v1_ai_mcp_clients__pk__rotate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 记录 ID */
-                pk: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_IssuedAiMcpToken_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     send_email_captcha_api_v1_emails_captcha_post: {
         parameters: {
             query?: never;
@@ -24625,297 +23708,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResponseModel"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_user_bindings_api_v1_oauth2_me_bindings_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_list_str__"];
-                };
-            };
-        };
-    };
-    get_binding_auth_url_api_v1_oauth2_me_binding_get: {
-        parameters: {
-            query: {
-                source: components["schemas"]["UserSocialType"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_str_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_reauth_auth_url_api_v1_oauth2_me_reauth_get: {
-        parameters: {
-            query: {
-                source: components["schemas"]["UserSocialType"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_str_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unbinding_user_api_v1_oauth2_me_unbinding_delete: {
-        parameters: {
-            query: {
-                source: components["schemas"]["UserSocialType"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseModel"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_github_oauth2_url_api_v1_oauth2_github_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_str_"];
-                };
-            };
-        };
-    };
-    github_oauth2_authorize_api_v1_oauth2_github_authorize_get: {
-        parameters: {
-            query?: {
-                ticket?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    github_oauth2_callback_api_v1_oauth2_github_callback_get: {
-        parameters: {
-            query?: {
-                /** @description Authorization code from OAuth2 provider */
-                code?: string | null;
-                /** @description State parameter for CSRF protection */
-                state?: string | null;
-                /** @description PKCE code verifier for enhanced security */
-                code_verifier?: string | null;
-                /** @description Error code if authorization failed */
-                error?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_google_oauth2_url_api_v1_oauth2_google_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResponseSchemaModel_str_"];
-                };
-            };
-        };
-    };
-    google_oauth2_authorize_api_v1_oauth2_google_authorize_get: {
-        parameters: {
-            query?: {
-                ticket?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    google_oauth2_callback_api_v1_oauth2_google_callback_get: {
-        parameters: {
-            query?: {
-                /** @description Authorization code from OAuth2 provider */
-                code?: string | null;
-                /** @description State parameter for CSRF protection */
-                state?: string | null;
-                /** @description PKCE code verifier for enhanced security */
-                code_verifier?: string | null;
-                /** @description Error code if authorization failed */
-                error?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -25168,7 +23960,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResponseModel"];
+                    "application/json": components["schemas"]["ResponseSchemaModel_Union_IssuedOpenSecret__NoneType__"];
                 };
             };
             /** @description Validation Error */
@@ -25672,6 +24464,1188 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResponseModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_tools_api_v1_mcp_tools_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_list_GetToolDetail__"];
+                };
+            };
+        };
+    };
+    get_tool_logs_api_v1_mcp_tools_logs_get: {
+        parameters: {
+            query?: {
+                /** @description 工具名 */
+                tool_name?: string | null;
+                /** @description 状态（0：成功、1：失败、2：无权限、3：待确认、4：已取消） */
+                status?: number | null;
+                /** @description 调用时间起 */
+                start_time?: string | null;
+                /** @description 调用时间止 */
+                end_time?: string | null;
+                /** @description 页码 */
+                page?: number;
+                /** @description 每页数量 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_PageData_GetToolInvocationDetail__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mcp_clients_paginated_api_v1_mcp_clients_get: {
+        parameters: {
+            query?: {
+                /** @description 外部系统名称 */
+                name?: string | null;
+                /** @description 状态 */
+                status?: number | null;
+                /** @description 页码 */
+                page?: number;
+                /** @description 每页数量 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_PageData_GetAiMcpClientDetail__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_mcp_client_api_v1_mcp_clients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAiMcpClientParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_IssuedAiMcpToken_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mcp_client_api_v1_mcp_clients__pk__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 记录 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_GetAiMcpClientDetail_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_mcp_client_api_v1_mcp_clients__pk__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 记录 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAiMcpClientParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_mcp_client_api_v1_mcp_clients__pk__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 记录 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_mcp_client_token_api_v1_mcp_clients__pk__rotate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 记录 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_IssuedAiMcpToken_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_tool_api_v1_mcp_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmToolParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pending_api_v1_mcp_confirm__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 确认令牌 */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_dict_str__Any__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_open_app_mcp_api_v1_open_apps__pk__mcp_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 应用 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOpenAppMcpParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_open_app_mcp_api_v1_open_apps__pk__mcp_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 应用 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnableOpenAppMcpParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_IssuedAiMcpToken_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_open_app_mcp_api_v1_open_apps__pk__mcp_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 应用 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_open_app_mcp_token_api_v1_open_apps__pk__mcp_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 应用 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_IssuedAiMcpToken_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_tools_api_v1_ai_tools_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_list_GetToolDetail__"];
+                };
+            };
+        };
+    };
+    get_tool_logs_api_v1_ai_tools_logs_get: {
+        parameters: {
+            query?: {
+                /** @description 工具名 */
+                tool_name?: string | null;
+                /** @description 状态（0：成功、1：失败、2：无权限、3：待确认、4：已取消） */
+                status?: number | null;
+                /** @description 调用时间起 */
+                start_time?: string | null;
+                /** @description 调用时间止 */
+                end_time?: string | null;
+                /** @description 页码 */
+                page?: number;
+                /** @description 每页数量 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_PageData_GetToolInvocationDetail__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mcp_clients_paginated_api_v1_ai_mcp_clients_get: {
+        parameters: {
+            query?: {
+                /** @description 外部系统名称 */
+                name?: string | null;
+                /** @description 状态 */
+                status?: number | null;
+                /** @description 页码 */
+                page?: number;
+                /** @description 每页数量 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_PageData_GetAiMcpClientDetail__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_mcp_client_api_v1_ai_mcp_clients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAiMcpClientParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_IssuedAiMcpToken_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mcp_client_api_v1_ai_mcp_clients__pk__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 记录 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_GetAiMcpClientDetail_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_mcp_client_api_v1_ai_mcp_clients__pk__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 记录 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAiMcpClientParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_mcp_client_api_v1_ai_mcp_clients__pk__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 记录 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_mcp_client_token_api_v1_ai_mcp_clients__pk__rotate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 记录 ID */
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_IssuedAiMcpToken_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_tool_api_v1_ai_chat_tools_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmToolParam"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pending_api_v1_ai_chat_tools_confirm__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 确认令牌 */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_dict_str__Any__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_user_bindings_api_v1_oauth2_me_bindings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_list_str__"];
+                };
+            };
+        };
+    };
+    get_binding_auth_url_api_v1_oauth2_me_binding_get: {
+        parameters: {
+            query: {
+                source: components["schemas"]["UserSocialType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_str_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reauth_auth_url_api_v1_oauth2_me_reauth_get: {
+        parameters: {
+            query: {
+                source: components["schemas"]["UserSocialType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_str_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unbinding_user_api_v1_oauth2_me_unbinding_delete: {
+        parameters: {
+            query: {
+                source: components["schemas"]["UserSocialType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_github_oauth2_url_api_v1_oauth2_github_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_str_"];
+                };
+            };
+        };
+    };
+    github_oauth2_authorize_api_v1_oauth2_github_authorize_get: {
+        parameters: {
+            query?: {
+                ticket?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    github_oauth2_callback_api_v1_oauth2_github_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+                error?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_google_oauth2_url_api_v1_oauth2_google_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_str_"];
+                };
+            };
+        };
+    };
+    google_oauth2_authorize_api_v1_oauth2_google_authorize_get: {
+        parameters: {
+            query?: {
+                ticket?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    google_oauth2_callback_api_v1_oauth2_google_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+                error?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    oidc_enabled_api_v1_oauth2_oidc_enabled_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_OidcEnabled_"];
+                };
+            };
+        };
+    };
+    get_oidc_url_api_v1_oauth2_oidc_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResponseSchemaModel_str_"];
+                };
+            };
+        };
+    };
+    oidc_authorize_api_v1_oauth2_oidc_authorize_get: {
+        parameters: {
+            query?: {
+                ticket?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    oidc_callback_api_v1_oauth2_oidc_callback_get: {
+        parameters: {
+            query?: {
+                state?: string | null;
+                code?: string | null;
+                error?: string | null;
+                error_description?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

@@ -188,9 +188,12 @@ error:
     auto_register_disabled: 这个 {source} 账号还没有绑定系统用户。请先用账号密码登录，再到个人中心绑定
     auto_register_role_missing: 第三方账号自动注册的默认角色未配置或不可用（{role}），请联系系统管理员
     binding_unsupported: 暂不支持 {source} 绑定
+    callback_failed: '{source} 登录失败，请稍后重试；一直失败请联系管理员'
     email_owner_bound_other: 这个邮箱对应的用户已经绑定了另一个 {source} 账号。请用那个账号登录，或先在个人中心解绑
     illegal_state_operation: 非法操作，OAuth2 状态信息无效
     last_login_unbind_forbidden: 这个账号还没有密码，解绑最后一个第三方账号之后就再也登不进来了。请先设置密码再解绑
+    oidc_disabled: 没有配置企业账号登录
+    oidc_failed: 企业账号登录失败，请稍后重试；一直失败请联系管理员
     reauth_mismatch: 授权回来的 {source} 账号不是绑定在你名下的那一个，身份验证未通过
     reauth_not_bound: 你还没有绑定 {source} 账号，不能用它验证身份
     reauth_not_needed: 这个账号已经有密码了，修改密码请输入当前密码
@@ -215,6 +218,8 @@ error:
     request_failed: 请求处理失败
     scope_denied: 该应用未被授权调用此接口（{scope}）
     scope_unknown: 这些接口不存在：{scopes}
+    scope_required: 开通开放接口时至少勾选一个授权接口
+    needs_open_perm: '需要权限 {perm}：这一步动到了开放接口（AK/SK）'
     secret_key_invalid: OPEN_SECRET_KEY 不是合法的十六进制密钥（需 32 字节 / 64 位十六进制）
     secret_key_missing: 未配置 OPEN_SECRET_KEY，无法安全保存 Secret Key。生成方式：python -c "import os;print(os.urandom(32).hex())"，写入 .env 后重启服务
     sign_mismatch: 签名不匹配，请对照返回的 string_to_sign 逐行核对
@@ -790,6 +795,7 @@ workflow:
     retry_not_allowed: 只有失败或超时的预审可以重试
     model_timeout: 模型太久没有返回，这次预审作废
     attachment_timeout: 附件读得太久，这次预审作废
+    engine_unavailable: 外部审核引擎没有配置好（凭据、MCP 网关或能力开放缺一样），无法预审
 storage:
   builtin_name: 本地存储（内置）
   probe_ok: 连接正常：写入、读回、删除都成功

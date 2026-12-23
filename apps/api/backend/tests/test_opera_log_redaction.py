@@ -312,6 +312,7 @@ _NOT_CREDENTIALS = {
     'secret_mask': '掩码',
     'api_key_mask': '掩码',
     'token_hint': '令牌前几位',
+    'mcp_token_hint': '应用上 MCP 令牌的前几位（#515，同 token_hint）',
     'has_secret': '有没有配，布尔',
     'clear_sign_secret': '要不要清掉，布尔',
     'clear_secret': '参数配置的显式清空开关，布尔，不含密钥值',
@@ -352,7 +353,8 @@ def test_every_credential_like_field_in_the_api_is_redacted():
         for name in getattr(model, 'model_fields', {})
         if _CREDENTIAL_LIKE.search(name)
     }
-    assert {'password', 'api_key', 'access_token'} <= names, '前置：扫得到真接口的 schema'
+    # 前置用的是真接口里一定有的几个字段名（#514 之前用的 `api_key` 是模型密钥接口的，随网页对话删了）
+    assert {'password', 'access_token', 'mcp_token'} <= names, '前置：扫得到真接口的 schema'
     missing = sorted(names - set(settings.OPERA_LOG_REDACT_KEYS) - set(_NOT_CREDENTIALS))
     assert not missing, f'这些字段名像凭据、操作日志却不打码：{missing}'
 

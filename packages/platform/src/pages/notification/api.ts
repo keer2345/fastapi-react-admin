@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { api, type PageData } from '../../api-client/client'
 
@@ -60,10 +60,13 @@ export function noticeIdOf(n: Pick<Notification, 'source'>): string | null {
  * 分类。数值和后端 `plugin/notification/enums.py: NotificationCategory` 一一对应，
  * **改数字要两边一起改** —— 这个值已经落进库里了。
  *
- * `TASK`（2）目前没有生产者：任务事件走 socket 的瞬时 toast，不落库。
- * 留着它是为了「以后要留痕」时不用改分类编号。
+ * `TASK`（2）的生产者是后台导出；`WORKFLOW`（3）是审批流（抄送 / 催办 / 结果 / 撤回告知）。
+ *
+ * 🔴 漏掉一个后端已有的值不会报错：那一类照样显示，只是落到兜底的「通知」标签上，
+ * 而且分类筛选里选不到它（`WORKFLOW` 就这样漏了一阵，#507）。移动端
+ * `apps/mobile/src/lib/contract.ts: NOTIFICATION_CATEGORY` 是另一份，两处一起看。
  */
-export const CATEGORY = { SYSTEM: 0, ANNOUNCEMENT: 1, TASK: 2 } as const
+export const CATEGORY = { SYSTEM: 0, ANNOUNCEMENT: 1, TASK: 2, WORKFLOW: 3 } as const
 
 export type NotificationListParams = {
   page: number
@@ -98,6 +101,8 @@ export function markableUnread(u: UnreadCount | undefined): number {
 export const notificationKeys = {
   all: ['sys', 'notification'] as const,
   list: (p: NotificationListParams) => [...notificationKeys.all, 'list', p] as const,
+  /** 消息中心的卡片流（#507）。也在 `all` 下面：socket 推送 / 标已读 / 删除的失效逻辑一处不用改 */
+  feed: (p: Omit<NotificationListParams, 'page'>) => [...notificationKeys.all, 'feed', p] as const,
   unread: () => [...notificationKeys.all, 'unread'] as const,
 }
 
@@ -118,6 +123,21 @@ export const notificationsQuery = (p: NotificationListParams) =>
     queryFn: () => api.GET<PageData<Notification>>(`/api/v1/sys/notifications?${qs(p)}`),
     // 翻页时保留上一页，避免列表闪空
     placeholderData: (prev) => prev,
+  })
+
+/**
+ * 消息中心的卡片流：滚到底自动取下一页（#507，原来是分页表格）。
+ *
+ * 失效时 react-query 会把**已经加载的每一页**按顺序重取一遍 —— 标已读之后滚过的那几页照样是新的，
+ * 不会出现「第 3 页的未读点还亮着」
+ */
+export const notificationFeedQuery = (p: Omit<NotificationListParams, 'page'>) =>
+  infiniteQueryOptions({
+    queryKey: notificationKeys.feed(p),
+    queryFn: ({ pageParam }) =>
+      api.GET<PageData<Notification>>(`/api/v1/sys/notifications?${qs({ ...p, page: pageParam })}`),
+    initialPageParam: 1,
+    getNextPageParam: (last, _all, lastParam) => (lastParam < last.total_pages ? lastParam + 1 : undefined),
   })
 
 /**

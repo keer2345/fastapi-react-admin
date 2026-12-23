@@ -18,15 +18,16 @@ import { Route as AuthNotificationRouteImport } from './routes/_auth/notificatio
 import { Route as AuthProfileRouteImport } from './routes/_auth/profile'
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
 import { Route as Oauth2CallbackRouteImport } from './routes/oauth2/callback'
-import { Route as AuthAiChatRouteImport } from './routes/_auth/ai/chat'
 import { Route as AuthAiConfirmRouteImport } from './routes/_auth/ai/confirm'
 import { Route as AuthAiMcpClientRouteImport } from './routes/_auth/ai/mcp-client'
-import { Route as AuthAiProviderRouteImport } from './routes/_auth/ai/provider'
 import { Route as AuthAiToolLogRouteImport } from './routes/_auth/ai/tool-log'
 import { Route as AuthEmbeddedNameRouteImport } from './routes/_auth/embedded/$name'
 import { Route as AuthLogChangeRouteImport } from './routes/_auth/log/change'
 import { Route as AuthLogLoginRouteImport } from './routes/_auth/log/login'
 import { Route as AuthLogOperaRouteImport } from './routes/_auth/log/opera'
+import { Route as AuthMcpClientRouteImport } from './routes/_auth/mcp/client'
+import { Route as AuthMcpConfirmRouteImport } from './routes/_auth/mcp/confirm'
+import { Route as AuthMcpToolLogRouteImport } from './routes/_auth/mcp/tool-log'
 import { Route as AuthMonitorOnlineRouteImport } from './routes/_auth/monitor/online'
 import { Route as AuthMonitorRedisRouteImport } from './routes/_auth/monitor/redis'
 import { Route as AuthMonitorServerRouteImport } from './routes/_auth/monitor/server'
@@ -100,11 +101,6 @@ const Oauth2CallbackRoute = Oauth2CallbackRouteImport.update({
   path: '/oauth2/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthAiChatRoute = AuthAiChatRouteImport.update({
-  id: '/ai/chat',
-  path: '/ai/chat',
-  getParentRoute: () => AuthRoute,
-} as any)
 const AuthAiConfirmRoute = AuthAiConfirmRouteImport.update({
   id: '/ai/confirm',
   path: '/ai/confirm',
@@ -113,11 +109,6 @@ const AuthAiConfirmRoute = AuthAiConfirmRouteImport.update({
 const AuthAiMcpClientRoute = AuthAiMcpClientRouteImport.update({
   id: '/ai/mcp-client',
   path: '/ai/mcp-client',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthAiProviderRoute = AuthAiProviderRouteImport.update({
-  id: '/ai/provider',
-  path: '/ai/provider',
   getParentRoute: () => AuthRoute,
 } as any)
 const AuthAiToolLogRoute = AuthAiToolLogRouteImport.update({
@@ -143,6 +134,21 @@ const AuthLogLoginRoute = AuthLogLoginRouteImport.update({
 const AuthLogOperaRoute = AuthLogOperaRouteImport.update({
   id: '/log/opera',
   path: '/log/opera',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthMcpClientRoute = AuthMcpClientRouteImport.update({
+  id: '/mcp/client',
+  path: '/mcp/client',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthMcpConfirmRoute = AuthMcpConfirmRouteImport.update({
+  id: '/mcp/confirm',
+  path: '/mcp/confirm',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthMcpToolLogRoute = AuthMcpToolLogRouteImport.update({
+  id: '/mcp/tool-log',
+  path: '/mcp/tool-log',
   getParentRoute: () => AuthRoute,
 } as any)
 const AuthMonitorOnlineRoute = AuthMonitorOnlineRouteImport.update({
@@ -300,15 +306,16 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthProfileRoute
   '/sign-in': typeof GuestSignInRoute
   '/oauth2/callback': typeof Oauth2CallbackRoute
-  '/ai/chat': typeof AuthAiChatRoute
   '/ai/confirm': typeof AuthAiConfirmRoute
   '/ai/mcp-client': typeof AuthAiMcpClientRoute
-  '/ai/provider': typeof AuthAiProviderRoute
   '/ai/tool-log': typeof AuthAiToolLogRoute
   '/embedded/$name': typeof AuthEmbeddedNameRoute
   '/log/change': typeof AuthLogChangeRoute
   '/log/login': typeof AuthLogLoginRoute
   '/log/opera': typeof AuthLogOperaRoute
+  '/mcp/client': typeof AuthMcpClientRoute
+  '/mcp/confirm': typeof AuthMcpConfirmRoute
+  '/mcp/tool-log': typeof AuthMcpToolLogRoute
   '/monitor/online': typeof AuthMonitorOnlineRoute
   '/monitor/redis': typeof AuthMonitorRedisRoute
   '/monitor/server': typeof AuthMonitorServerRoute
@@ -347,15 +354,16 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthProfileRoute
   '/sign-in': typeof GuestSignInRoute
   '/oauth2/callback': typeof Oauth2CallbackRoute
-  '/ai/chat': typeof AuthAiChatRoute
   '/ai/confirm': typeof AuthAiConfirmRoute
   '/ai/mcp-client': typeof AuthAiMcpClientRoute
-  '/ai/provider': typeof AuthAiProviderRoute
   '/ai/tool-log': typeof AuthAiToolLogRoute
   '/embedded/$name': typeof AuthEmbeddedNameRoute
   '/log/change': typeof AuthLogChangeRoute
   '/log/login': typeof AuthLogLoginRoute
   '/log/opera': typeof AuthLogOperaRoute
+  '/mcp/client': typeof AuthMcpClientRoute
+  '/mcp/confirm': typeof AuthMcpConfirmRoute
+  '/mcp/tool-log': typeof AuthMcpToolLogRoute
   '/monitor/online': typeof AuthMonitorOnlineRoute
   '/monitor/redis': typeof AuthMonitorRedisRoute
   '/monitor/server': typeof AuthMonitorServerRoute
@@ -397,15 +405,16 @@ export interface FileRoutesById {
   '/_auth/profile': typeof AuthProfileRoute
   '/_guest/sign-in': typeof GuestSignInRoute
   '/oauth2/callback': typeof Oauth2CallbackRoute
-  '/_auth/ai/chat': typeof AuthAiChatRoute
   '/_auth/ai/confirm': typeof AuthAiConfirmRoute
   '/_auth/ai/mcp-client': typeof AuthAiMcpClientRoute
-  '/_auth/ai/provider': typeof AuthAiProviderRoute
   '/_auth/ai/tool-log': typeof AuthAiToolLogRoute
   '/_auth/embedded/$name': typeof AuthEmbeddedNameRoute
   '/_auth/log/change': typeof AuthLogChangeRoute
   '/_auth/log/login': typeof AuthLogLoginRoute
   '/_auth/log/opera': typeof AuthLogOperaRoute
+  '/_auth/mcp/client': typeof AuthMcpClientRoute
+  '/_auth/mcp/confirm': typeof AuthMcpConfirmRoute
+  '/_auth/mcp/tool-log': typeof AuthMcpToolLogRoute
   '/_auth/monitor/online': typeof AuthMonitorOnlineRoute
   '/_auth/monitor/redis': typeof AuthMonitorRedisRoute
   '/_auth/monitor/server': typeof AuthMonitorServerRoute
@@ -446,15 +455,16 @@ export interface FileRouteTypes {
     | '/profile'
     | '/sign-in'
     | '/oauth2/callback'
-    | '/ai/chat'
     | '/ai/confirm'
     | '/ai/mcp-client'
-    | '/ai/provider'
     | '/ai/tool-log'
     | '/embedded/$name'
     | '/log/change'
     | '/log/login'
     | '/log/opera'
+    | '/mcp/client'
+    | '/mcp/confirm'
+    | '/mcp/tool-log'
     | '/monitor/online'
     | '/monitor/redis'
     | '/monitor/server'
@@ -493,15 +503,16 @@ export interface FileRouteTypes {
     | '/profile'
     | '/sign-in'
     | '/oauth2/callback'
-    | '/ai/chat'
     | '/ai/confirm'
     | '/ai/mcp-client'
-    | '/ai/provider'
     | '/ai/tool-log'
     | '/embedded/$name'
     | '/log/change'
     | '/log/login'
     | '/log/opera'
+    | '/mcp/client'
+    | '/mcp/confirm'
+    | '/mcp/tool-log'
     | '/monitor/online'
     | '/monitor/redis'
     | '/monitor/server'
@@ -542,15 +553,16 @@ export interface FileRouteTypes {
     | '/_auth/profile'
     | '/_guest/sign-in'
     | '/oauth2/callback'
-    | '/_auth/ai/chat'
     | '/_auth/ai/confirm'
     | '/_auth/ai/mcp-client'
-    | '/_auth/ai/provider'
     | '/_auth/ai/tool-log'
     | '/_auth/embedded/$name'
     | '/_auth/log/change'
     | '/_auth/log/login'
     | '/_auth/log/opera'
+    | '/_auth/mcp/client'
+    | '/_auth/mcp/confirm'
+    | '/_auth/mcp/tool-log'
     | '/_auth/monitor/online'
     | '/_auth/monitor/redis'
     | '/_auth/monitor/server'
@@ -654,13 +666,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Oauth2CallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_auth/ai/chat': {
-      id: '/_auth/ai/chat'
-      path: '/ai/chat'
-      fullPath: '/ai/chat'
-      preLoaderRoute: typeof AuthAiChatRouteImport
-      parentRoute: typeof AuthRoute
-    }
     '/_auth/ai/confirm': {
       id: '/_auth/ai/confirm'
       path: '/ai/confirm'
@@ -673,13 +678,6 @@ declare module '@tanstack/react-router' {
       path: '/ai/mcp-client'
       fullPath: '/ai/mcp-client'
       preLoaderRoute: typeof AuthAiMcpClientRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/ai/provider': {
-      id: '/_auth/ai/provider'
-      path: '/ai/provider'
-      fullPath: '/ai/provider'
-      preLoaderRoute: typeof AuthAiProviderRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/ai/tool-log': {
@@ -715,6 +713,27 @@ declare module '@tanstack/react-router' {
       path: '/log/opera'
       fullPath: '/log/opera'
       preLoaderRoute: typeof AuthLogOperaRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/mcp/client': {
+      id: '/_auth/mcp/client'
+      path: '/mcp/client'
+      fullPath: '/mcp/client'
+      preLoaderRoute: typeof AuthMcpClientRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/mcp/confirm': {
+      id: '/_auth/mcp/confirm'
+      path: '/mcp/confirm'
+      fullPath: '/mcp/confirm'
+      preLoaderRoute: typeof AuthMcpConfirmRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/mcp/tool-log': {
+      id: '/_auth/mcp/tool-log'
+      path: '/mcp/tool-log'
+      fullPath: '/mcp/tool-log'
+      preLoaderRoute: typeof AuthMcpToolLogRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/monitor/online': {
@@ -928,15 +947,16 @@ interface AuthRouteChildren {
   AuthDashboardRoute: typeof AuthDashboardRoute
   AuthNotificationRoute: typeof AuthNotificationRoute
   AuthProfileRoute: typeof AuthProfileRoute
-  AuthAiChatRoute: typeof AuthAiChatRoute
   AuthAiConfirmRoute: typeof AuthAiConfirmRoute
   AuthAiMcpClientRoute: typeof AuthAiMcpClientRoute
-  AuthAiProviderRoute: typeof AuthAiProviderRoute
   AuthAiToolLogRoute: typeof AuthAiToolLogRoute
   AuthEmbeddedNameRoute: typeof AuthEmbeddedNameRoute
   AuthLogChangeRoute: typeof AuthLogChangeRoute
   AuthLogLoginRoute: typeof AuthLogLoginRoute
   AuthLogOperaRoute: typeof AuthLogOperaRoute
+  AuthMcpClientRoute: typeof AuthMcpClientRoute
+  AuthMcpConfirmRoute: typeof AuthMcpConfirmRoute
+  AuthMcpToolLogRoute: typeof AuthMcpToolLogRoute
   AuthMonitorOnlineRoute: typeof AuthMonitorOnlineRoute
   AuthMonitorRedisRoute: typeof AuthMonitorRedisRoute
   AuthMonitorServerRoute: typeof AuthMonitorServerRoute
@@ -973,15 +993,16 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthDashboardRoute: AuthDashboardRoute,
   AuthNotificationRoute: AuthNotificationRoute,
   AuthProfileRoute: AuthProfileRoute,
-  AuthAiChatRoute: AuthAiChatRoute,
   AuthAiConfirmRoute: AuthAiConfirmRoute,
   AuthAiMcpClientRoute: AuthAiMcpClientRoute,
-  AuthAiProviderRoute: AuthAiProviderRoute,
   AuthAiToolLogRoute: AuthAiToolLogRoute,
   AuthEmbeddedNameRoute: AuthEmbeddedNameRoute,
   AuthLogChangeRoute: AuthLogChangeRoute,
   AuthLogLoginRoute: AuthLogLoginRoute,
   AuthLogOperaRoute: AuthLogOperaRoute,
+  AuthMcpClientRoute: AuthMcpClientRoute,
+  AuthMcpConfirmRoute: AuthMcpConfirmRoute,
+  AuthMcpToolLogRoute: AuthMcpToolLogRoute,
   AuthMonitorOnlineRoute: AuthMonitorOnlineRoute,
   AuthMonitorRedisRoute: AuthMonitorRedisRoute,
   AuthMonitorServerRoute: AuthMonitorServerRoute,

@@ -8,7 +8,7 @@
 - **这张单不归你办**：要在弹确认卡片之前就说清楚，不是点了确认才报错
 - **`act()` 进来先回滚会话上的事务**：同一个会话里 AI 的审计行不能被它一起冲掉
 
-真实测试库 + 真实 Redis，写操作和网页确认后一样提交（`chat_service.confirm_tool` 的做法），
+真实测试库 + 真实 Redis，写操作和网页确认后一样提交（`confirm_service.confirm_stream` 的做法），
 由本插件的 conftest 整模块清理。
 """
 
@@ -27,11 +27,11 @@ from starlette.testclient import TestClient
 from backend.core.conf import settings
 from backend.database.db import create_database_async_engine, create_database_async_session, get_database_url
 from backend.database.redis import RedisCli
-from backend.plugin.ai.core import dispatcher as dispatcher_module
-from backend.plugin.ai.core.dispatcher import tool_dispatcher
-from backend.plugin.ai.core.ports import RunContext, ToolCallRequest
-from backend.plugin.ai.core.registry import load_builtin_tools
-from backend.plugin.ai.model.conversation import AiToolInvocation
+from backend.plugin.mcp.core import dispatcher as dispatcher_module
+from backend.plugin.mcp.core.dispatcher import tool_dispatcher
+from backend.plugin.mcp.core.ports import RunContext, ToolCallRequest
+from backend.plugin.mcp.core.registry import load_builtin_tools
+from backend.plugin.mcp.model import AiToolInvocation
 from backend.plugin.workflow.tests.conftest import key, ok
 from backend.plugin.workflow.tests.test_ops import _detail
 from backend.plugin.workflow.tests.test_review_fixes import _approval, _model, _publish
@@ -83,7 +83,7 @@ def _run(
 ) -> tuple[list[Any], int]:
     """按顺序调工具（`(工具名, 参数, 是否已确认)`）；已确认的那次之后像网页确认一样提交。返回（结果们, 会话 ID）
 
-    `said` 是用户在这段对话里说过的话（网页对话由 `chat_service` 从历史里填）"""
+    `said` 是用户在这段对话里说过的话（#514 之前网页对话从历史里填；MCP 拿不到，是 `None`）"""
     conversation_id = int(uuid.uuid4().int % 10**15)
 
     async def main() -> list[Any]:
@@ -500,7 +500,7 @@ def test_transfer_goes_to_the_person_on_the_card(
 ) -> None:
     """🔴 卡片上写「转交给 王芳（wangfang）」，令牌里只存了模型给的名字「王芳」。原来点确认时再按名字找一遍：
     这几分钟里多了一个同名的「王芳」，确认就报「对应多个人」（改了名 / 停了号时还可能转给别人）。
-    现在预演把解析出来的人钉进令牌，确认走真实的确认接口（`chat_service.confirm_tool`）"""
+    现在预演把解析出来的人钉进令牌，确认走真实的确认接口（`confirm_service.confirm_stream`）"""
     model = _model(_approval('n1', {'kind': 'user', 'user_ids': [uid('admin')]}))
     _publish(client, token_headers, 'PYTEST_AIWF_PIN', FORM, model)
     pk = _start(client, login, 'PYTEST_AIWF_PIN')

@@ -45,7 +45,7 @@ dependencies = [
   "itsdangerous>=2.2.0",
   "jinja2>=3.1.6",
   "loguru>=0.7.3",
-  "mcp>=2.3.0",  # plugin/ai（MCP 网关）
+  "mcp>=2.3.0",  # plugin/mcp（MCP 网关）
   "msgspec>=0.21.1",
   # 存储抽象（本地 + S3 兼容）。🔴 锁小版本：0.45 → 0.47 之间 read/presign 的签名、异常类层级都变过
   "opendal>=0.47.12,<0.48",
@@ -66,7 +66,6 @@ dependencies = [
   "pwdlib>=0.3.0",
   "py-ip2region>=3.0.4",
   "pydantic>=2.13.4",
-  "pydantic-ai-slim[openai]>=2.57.0",  # plugin/ai（AI_AGENT_ENGINE = "pydantic_ai"）
   "pydantic-settings>=2.15.0",
   # JWT。原来是 python-jose：CVE-2026-85394 没有修复版、它带进来的 ecdsa 也没有（#193）
   "pyjwt>=2.10.1",

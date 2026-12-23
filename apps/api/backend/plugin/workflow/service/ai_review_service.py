@@ -34,7 +34,7 @@ from sqlalchemy import exists, func, select, update
 
 from backend.common.exception import errors
 from backend.common.i18n import t
-from backend.common.llm.config import LlmNotConfiguredError, configured_client
+from backend.common.llm.config import LlmNotConfiguredError, call_timeout, configured_client
 from backend.common.log import log
 from backend.plugin.workflow.enums import PERM_MONITOR, PERM_REASSIGN, PERM_TERMINATE, InstanceStatus
 from backend.plugin.workflow.model import WfActionRecord, WfAiReview, WfDefinition, WfInstance
@@ -52,12 +52,19 @@ if TYPE_CHECKING:
 TASK_NAME = 'workflow.ai_review'
 #: `pending` 超过这么久就当失败（任务丢了 / worker 没起）。不然界面会一直显示「预审中」（硬纪律 9）
 PENDING_TIMEOUT = timedelta(minutes=10)
-#: 一次预审最多等模型多久（任务外层是 300 秒）
-MODEL_TIMEOUT_SECONDS = 240
+#: 一次预审最多等模型多久的硬顶（任务外层是 300 秒，还要给读附件留 `ATTACHMENT_TIMEOUT_SECONDS`）
+MODEL_TIMEOUT_CAP = 240
 #: 读附件最多多久。🔴 和上一个加起来要小于任务外层的 300 秒：原来读附件（下载 + 抽文字）不在任何内层超时里，
 #: 附件慢的时候外层先到点、整个协程被取消（`CancelledError` 不是 `Exception`，接不住），这一行停在 pending 上，
 #: 要等 `PENDING_TIMEOUT` 才显示超时，自动同意也不会跑。⚠️ 超时只是不等了，线程里正在抽的那份文件照样跑完
 ATTACHMENT_TIMEOUT_SECONDS = 50
+
+
+def model_timeout() -> float:
+    """跟着 `LLM_TIMEOUT` × (重试 + 1) 走（`call_timeout`），不超过 `MODEL_TIMEOUT_CAP`"""
+    return call_timeout(cap=MODEL_TIMEOUT_CAP)
+
+
 #: 给模型的字段值截断长度。一个多行文本塞几万字进去，费用和延迟都失控
 _MAX_VALUE_CHARS = 2000
 _SKIP_TYPES = {'description'}
@@ -116,6 +123,7 @@ async def queue_in_tx(ctx: _Ctx, inst: WfInstance) -> None:
 
     行在事务里插：审批回滚，这一行一起没了，不会留下一个永远 `pending` 的孤儿。
     派发在提交**之后**（`ctx.effects`）：事务还没提交就派发，worker 可能先跑、读不到这一行。
+    外部审核引擎（#517）不派发：同一个事务里落成 `waiting` + 记 Webhook 事件（`review_engine_service.request_in_tx`）
     """
     cfg = ai_config(json.loads(inst.model_snapshot))
     if cfg is None:
@@ -126,10 +134,22 @@ async def queue_in_tx(ctx: _Ctx, inst: WfInstance) -> None:
         points_version=points_version(cfg.get('points') or ''),
         instance_version=inst.version,
     )
+    if await _request_external(ctx.db, review):
+        return
     ctx.db.add(review)
     await ctx.db.flush()
     db = ctx.db
     ctx.effects.append(lambda rid=review.id: dispatch(db, rid))
+
+
+async def _request_external(db: AsyncSession, review: WfAiReview) -> bool:
+    """选的是外部审核引擎就交给它（行落成 `waiting` / 引擎没配好当场 `failed`），返回 True；LLM 返回 False"""
+    from backend.plugin.workflow.service import review_engine_service
+
+    if not review_engine_service.is_external():
+        return False
+    await review_engine_service.request_in_tx(db, review)
+    return True
 
 
 async def dispatch(db: AsyncSession, review_id: int) -> None:
@@ -349,7 +369,10 @@ class LlmReviewer:
 
 
 def get_reviewer() -> Reviewer:
-    """这次预审由谁来审。换成外部审核引擎（#517）只改这里；每次预审新建一个"""
+    """Celery 里同步等结论的审核端；每次预审新建一个。
+
+    外部审核引擎（#517）不走这里：它的结论是异步回来的（MCP 回调），在提交那一刻就分流了（`_request_external`），
+    回来之后过的是同一道 `accept_outcome` 和同一个 `maybe_approve`（`review_engine_service.submit`）"""
     return LlmReviewer()
 
 
@@ -385,7 +408,7 @@ async def run_review(session_factory: Callable[[], Any], review_id: int) -> str:
             # 等审核端之前把连接还回池：读材料时会话已经 autobegin，不收掉的话事务和连接一直开到模型回来（最多 240 秒）
             await _no_tx(db)
             # 比任务外层的 `with_timeout(300)` 早：外层一超时整个协程被取消，这一行就停在 pending 上
-            outcome = await asyncio.wait_for(reviewer.review(material), timeout=MODEL_TIMEOUT_SECONDS)
+            outcome = await asyncio.wait_for(reviewer.review(material), timeout=model_timeout())
             out = accept_outcome(outcome, field_ids)
         except Exception as e:
             log.warning(f'AI 预审失败（review={review_id}）：{e!s}')
@@ -431,9 +454,18 @@ def _reviewer_name(reviewer: Reviewer | None) -> str | None:
     return str(name)[:128] if name else None
 
 
+#: `wf_ai_review.prompt_tokens` / `completion_tokens` 是 32 位 Integer
+_TOKEN_COLUMN_MAX = 2**31 - 1
+
+
 def _token_count(value: Any) -> int | None:
-    """token 数也是审核端给的，不是非负整数就不记（同上：写库失败 = 卡在 pending）"""
-    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+    """token 数也是审核端给的，不是放得进列的非负整数就不记（同上：写库失败 = 卡在 pending）
+
+    🔴 上界也要管：2**31 是非负整数，原来照记，写结论时 int32 溢出 —— 那一步不在 try 里
+    """
+    if not isinstance(value, int) or isinstance(value, bool):
+        return None
+    return value if 0 <= value <= _TOKEN_COLUMN_MAX else None
 
 
 async def _no_tx(db: AsyncSession) -> None:
@@ -472,7 +504,19 @@ async def _latest(db: AsyncSession, instance_id: int) -> tuple[WfAiReview | None
 def _effective_status(review: WfAiReview) -> str:
     if review.status == 'pending' and timezone.now() - review.created_time > PENDING_TIMEOUT:
         return 'timeout'
+    if review.status == 'waiting':
+        from backend.plugin.workflow.service.review_engine_service import overdue
+
+        # 等外部引擎（#517）：对外就是「预审中」（旧客户端只认 pending / done / failed / timeout）；
+        # 等过了头、超时扫描还没轮到它，就已经按 LLM 超时那样算失败（扫描是每 5 分钟一次）
+        return 'failed' if overdue(review) else 'pending'
     return review.status
+
+
+def _error_of_row(review: WfAiReview) -> str | None:
+    if review.status == 'waiting':
+        return f'{_KEY_PREFIX}model_timeout'
+    return review.error
 
 
 def for_viewer(review: WfAiReview, hidden: set[str]) -> list[dict[str, Any]]:
@@ -509,7 +553,7 @@ async def get_for(db: AsyncSession, pk: int, actor: Actor) -> dict[str, Any]:
         'status': status,
         'verdict': review.verdict if status == 'done' else None,
         'reasons': for_viewer(review, hidden) if status == 'done' else [],
-        'error': _error_text(review.error) if status == 'failed' else None,
+        'error': _error_text(_error_of_row(review)) if status == 'failed' else None,
         'model': review.model,
         'points_version': review.points_version,
         'created_time': review.created_time,
@@ -548,6 +592,8 @@ async def retry(db: AsyncSession, pk: int, actor: Actor) -> None:
             points_version=points_version(cfg.get('points') or ''),
             instance_version=review.instance_version,
         )
+        if await _request_external(db, new):
+            return
         db.add(new)
         await db.flush()
         new_id = new.id

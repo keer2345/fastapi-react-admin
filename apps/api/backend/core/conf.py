@@ -10,11 +10,31 @@ from re import Pattern
 from typing import Any, Literal
 from urllib.parse import urlparse
 
-from pydantic import Field, model_validator
+from pydantic import BaseModel, Field, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 from backend.core.path_conf import ENV_EXAMPLE_FILE_PATH, ENV_FILE_PATH
 from backend.plugin.settings_source import PluginSettingsSource
+
+
+class McpDelegationIssuer(BaseModel):
+    """一个允许签委托 JWT 的 agent 中枢（`MCP_DELEGATION_ISSUERS` 的值，键是它签进 `iss` 的那个字符串）。
+
+    现在只认 HS256 共享密钥。🔴 以后换非对称（JWKS）只加字段（`jwks_url` …）、扩 `algorithm`，
+    不改现有字段的含义 —— 已经配好的部署照样能用
+    """
+
+    # HS256 的共享密钥。短于 32 字节的 HMAC 密钥能被离线穷举，启动时就拒
+    secret: str = Field(min_length=32)
+    algorithm: Literal['HS256'] = 'HS256'
+    # 委托令牌的 sub 是超管时默认拒绝（同 M2M 凭据的 allow_superuser）
+    allow_superuser: bool = False
+    # 写工具上不上清单。开了也只预演 + 发确认链接，被代表的人本人在网页确认才执行（#314）
+    allow_write: bool = False
+    # 只能收窄：None = 被代表的人有权限的全部只读工具
+    tools: list[str] | None = None
+    # 每分钟请求数，按签发方计（不按被代表的人）；None = MCP_RATE_PER_MINUTE
+    rate_per_minute: int | None = Field(None, ge=1, le=10000)
 
 
 class Settings(BaseSettings):
@@ -145,6 +165,8 @@ class Settings(BaseSettings):
         # 登录页的公告（#190，通知公告插件）：本来就不需要登录，放进来是为了浏览器里留着一个**过期**的 token 时
         # 登录页照样拉得到 —— 不放的话带着坏 token 的请求先被 JWT 中间件 401，公告区一直显示「加载失败」
         f'{FASTAPI_API_V1_PATH}/sys/notices/public',
+        # 登录页问「配没配企业账号登录」（#528），同通行密钥那条
+        f'{FASTAPI_API_V1_PATH}/oauth2/oidc/enabled',
         # ⚠️ **不要**把 `/auth/logout` 加进来。曾经加过，为的是让「access token 已过期
         # 时点登出」不被中间件 401 挡住 —— 但代价是 `request.user` 在这条路由上变成
         # 未认证，`opera_log_middleware` 的 `request.user.username` 走 AttributeError
@@ -389,7 +411,7 @@ class Settings(BaseSettings):
     # 存储（本地 + S3 兼容，见 utils/storage_ops.py 与 sys_storage）
     #
     # 对象存储的 SecretKey 落库前用它加密（64 位十六进制）。🔴 留空 = 拒绝保存 S3 存储，
-    # 不会静默存明文 —— 同 AI_ENCRYPT_SECRET_KEY / OPEN_SECRET_KEY 的 fail-closed 约定。
+    # 不会静默存明文 —— 同 OPEN_SECRET_KEY 的 fail-closed 约定。
     # 生成：python -c "import os;print(os.urandom(32).hex())"
     STORAGE_ENCRYPT_SECRET_KEY: str = ''
     # 预签名下载地址的有效期（秒）。预签名 URL 签出去就**撤不回来**，谁拿到都能下，所以宜短
@@ -492,13 +514,16 @@ class Settings(BaseSettings):
         # authorize 的 query 里是一次性绑定 ticket（= OAuth2 state，#227），和回调的 code 一样不进日志
         f'{FASTAPI_API_V1_PATH}/oauth2/github/authorize',
         f'{FASTAPI_API_V1_PATH}/oauth2/google/authorize',
+        f'{FASTAPI_API_V1_PATH}/oauth2/oidc/callback',
+        f'{FASTAPI_API_V1_PATH}/oauth2/oidc/authorize',
     ]
     OPERA_LOG_REDACT_KEYS: list[str] = [
         'password',
         'old_password',
         'new_password',
         'confirm_password',
-        # MCP 凭据新建 / 重新生成时的明文令牌（`plugin/ai/schema/mcp_client.py: IssuedAiMcpToken`）。
+        # MCP 令牌开通 / 重新生成时的明文（`plugin/mcp/schema/mcp_client.py: IssuedAiMcpToken`；
+        # #515 起应用上的 MCP 和旧凭据接口共用）。
         # 不进名单的话操作日志会把它原样落进 response_body —— 永久、且日志表有自己的查看权限
         'mcp_token',
         # 能力开放应用新建 / 重置密钥时的明文 SK（`plugin/open/schema/app.py: IssuedOpenSecret`），同上；
@@ -506,6 +531,9 @@ class Settings(BaseSettings):
         'secret_key',
         # 短信配置新建 / 编辑时的厂商凭据 secret（`plugin/sms/schema/config.py`），按键名精确匹配
         'access_key_secret',
+        # 委托 JWT 签发方的共享密钥（`McpDelegationIssuer.secret`，#516）。现在只在 .env 里、不经过接口；
+        # 以后谁给它做个配置页，请求体里的这个键也不会原样落进操作日志
+        'secret',
         # 二次验证（#181）：动态码 / 恢复码 / 绑定时下发的 TOTP 密钥 / 登录第二步的令牌。字段名刻意都起成专用的，
         # 不用 `code` / `secret` 这种通用名（`code` 是部门 / 字典编码的键，不能整个脱）
         'otp',
@@ -590,7 +618,9 @@ class Settings(BaseSettings):
     LLM_BASE_URL: str = ''
     LLM_API_KEY: str = ''
     LLM_MODEL: str = ''
-    LLM_TIMEOUT: int = 120  # 单次请求超时（秒）
+    # 单次请求超时（秒）。审批 AI 功能外面那层等待按 (LLM_MAX_RETRIES + 1) × 它推出来，另有各自的硬顶
+    # （填单 290 · 设计器每轮 145 · 预审 240，见 common/llm/config.py: call_timeout）
+    LLM_TIMEOUT: int = 120
     # 内网网关自签证书时关掉；代理走不走看部署位置，配错的表现都是纯超时（见 common/llm/client.py 模块注释）
     LLM_VERIFY_SSL: bool = True
     LLM_USE_PROXY: bool = False
@@ -664,35 +694,71 @@ class Settings(BaseSettings):
     # 原来是「第一个启用的角色」，查询没有 ORDER BY，拿到哪个取决于物理行序
     OAUTH2_AUTO_REGISTER_ROLE: str = ''
 
+    # 通用 OIDC 登录（#528）：对接客户自己的 IdP，本系统只做登录方。**issuer 没配 = 关闭**（登录页不出按钮、接口 404）。
+    # 新加的键都带默认值：已有部署的 .env 不用动（1.0 兼容约定）
+    OAUTH2_OIDC_ISSUER: str = ''  # 发现文档的 issuer，原样对比（末尾的 / 也算），不对就拒绝
+    OAUTH2_OIDC_CLIENT_ID: str = ''
+    OAUTH2_OIDC_CLIENT_SECRET: str = ''
+    OAUTH2_OIDC_REDIRECT_URI: str = ''  # in plugin.toml
+    # 🔴 scope 要按对方的 IdP 配：有的只认自定义 scope，请求 `profile` / `email` 直接 `invalid_scope`
+    # （比如只认 `openid userinfo`）。`openid` 必须在里面，不在会自动补上
+    OAUTH2_OIDC_SCOPES: list[str] = ['openid', 'profile', 'email']
+    OAUTH2_OIDC_DISPLAY_NAME: str = ''  # 登录页按钮上的名字，空 = 「企业账号」
+    OAUTH2_OIDC_USERNAME_CLAIM: str = 'preferred_username'  # 自动建号时的用户名取哪个 claim
+    OAUTH2_OIDC_NICKNAME_CLAIM: str = 'name'
+    # 拿到 id_token 之后要不要再调用户信息接口（昵称 / 邮箱多半在那里）。对方 IdP 不给调时关掉，只用 id_token 里的
+    OAUTH2_OIDC_FETCH_USERINFO: bool = True
+
     ##################################################
     # [ Plugin ] workflow
     ##################################################
     # AI 自动同意的总闸（#111 第 5 条）。关掉 = 所有流程的 AI 自动同意立刻停（要重启）；
     # 开着也只是「允许」：节点要自己开、而且这个流程 × 模型的数据够了才会真的替人同意
     WORKFLOW_AI_APPROVE_ENABLED: bool = True
+    # 预审由谁来审（#517，见 plugin/workflow/AGENTS.md「外部审核引擎」）：
+    # `llm` = 调一次 LLM_* 配置的模型（默认，#517 之前的行为）；`external` = 交给外部审核引擎 ——
+    # 提交时发 Webhook 事件 `workflow.ai_review.requested`，引擎经 MCP 读材料、回写结论
+    WORKFLOW_AI_REVIEW_ENGINE: Literal['llm', 'external'] = 'llm'
+    # 哪一份 MCP M2M 凭据是审核引擎（填它的 client_id）。🔴 这份凭据只能调审核引擎专用的两个工具、
+    # 不代表任何用户（带 X-Acting-User 直接 400）。空 = 没有审核引擎；选了 external 又没填，预审当场记失败
+    WORKFLOW_AI_REVIEW_ENGINE_MCP_CLIENT: str = ''
+    # 等外部引擎给结论最多等多久（分钟）。超了按「模型超时」记失败（和 LLM 超时同一个状态），可以重试
+    WORKFLOW_AI_REVIEW_ENGINE_TIMEOUT_MINUTES: int = Field(default=30, ge=1, le=1440)
 
     ##################################################
-    # [ Plugin ] ai
+    # [ Plugin ] mcp
     ##################################################
-    # 基础配置（in plugin.toml）
-    AI_AGENT_ENGINE: str
-    AI_MAX_TOOL_ROUNDS: int
-    AI_TOOL_DOMAINS: list[str]
-    AI_CONFIRM_MUTATING_TOOLS: bool
-    AI_CONFIRM_TOKEN_EXPIRE_SECONDS: int
-    AI_CONFIRM_REDIS_PREFIX: str
-    AI_EXTERNAL_HTTP_TIMEOUT: int
-    AI_EXTERNAL_HTTP_USE_PROXY: bool
-    # 模型密钥的落库加密密钥（64 位十六进制）。留空 = 拒绝保存密钥，不会静默存明文
-    AI_ENCRYPT_SECRET_KEY: str
-    # MCP 网关：外部系统以「M2M 凭据 + 声明的代理用户」调只读工具（见 plugin/ai/AGENTS.md）
-    AI_MCP_ENABLED: bool
-    # 每份凭据每分钟最多多少次请求（凭据里的 rate_per_minute 可单独覆盖）
-    AI_MCP_RATE_PER_MINUTE: int
-    # 网页对话每人每分钟最多发多少句（每句都是一次或几次计费的模型请求）
-    AI_CHAT_RATE_PER_MINUTE: int
-    # 前端的访问地址：MCP 发起的写操作要拼一个「回网页确认」的链接
-    AI_WEB_BASE_URL: str
+    # 🔴 新键名（#521）在这里给默认值、**不写进 plugin.toml**：只有这样「这个键是不是部署方自己设的」才分得出来
+    # （env / .env 设了才进 `model_fields_set`），旧键名才能在没设新键时接上（`_legacy_mcp_keys`）
+    # MCP 网关（`/api/v1/mcp`，旧路径 `/api/v1/ai/mcp` 并存）：外部系统以「M2M 凭据 + 声明的代理用户」调工具
+    # （#514 起网页对话下线，AI_AGENT_ENGINE / AI_MAX_TOOL_ROUNDS / AI_ENCRYPT_SECRET_KEY / AI_CHAT_RATE_PER_MINUTE /
+    # AI_CONFIRM_MUTATING_TOOLS 都删了；`extra='allow'`，老 .env 里还留着这几行也不影响启动）
+    # （见 plugin/mcp/AGENTS.md）
+    MCP_ENABLED: bool = False
+    # 每份凭据每分钟最多多少次请求（凭据里的 rate_per_minute 可单独覆盖）。按凭据计，不按 IP、不按代理用户
+    MCP_RATE_PER_MINUTE: int = 120
+    # 开放的工具域；注册了但不在这里的域不会出现在工具清单里
+    MCP_TOOL_DOMAINS: list[str] = ['system', 'role', 'dept', 'menu', 'user', 'log', 'workflow']
+    # 前端的访问地址（不带末尾斜杠）：MCP 发起的写操作要拼一个「回网页确认」的链接
+    MCP_WEB_BASE_URL: str = 'http://localhost:8888'
+    # 写操作确认令牌的存活时间与 Redis 前缀。⚠️ 前缀的值没跟着改名：改了的话升级那一刻发出去的确认链接全部失效
+    MCP_CONFIRM_TOKEN_EXPIRE_SECONDS: int = 300
+    MCP_CONFIRM_REDIS_PREFIX: str = 'fba:ai:confirm'
+    # 委托 JWT（#516）：agent 中枢代表当前登录用户现场签短时令牌，网关按令牌里的用户名（sub）找本地用户。
+    # 键 = 签发方（令牌的 iss），值见 `McpDelegationIssuer`。空 = 不认委托令牌，只认 M2M 凭据。
+    # .env 里写 JSON：MCP_DELEGATION_ISSUERS='{"yuxi": {"secret": "<至少 32 字节>"}}'
+    MCP_DELEGATION_ISSUERS: dict[str, McpDelegationIssuer] = {}
+    # 令牌的 aud 必须等于这个值：别的系统的令牌拿到这里来用不了
+    MCP_DELEGATION_AUDIENCE: str = 'fastapi-react-admin'
+    # exp - iat 的上限（秒）。签了一张一天有效的令牌 = 泄露一次就能代表那个人一天，签得再对也拒
+    MCP_DELEGATION_MAX_TTL_SECONDS: int = 300
+    # 旧键名（1.2 及以前），新旧并存一个 minor（1.0 兼容约定），2.0 删。没设新键时接上旧键的值，见 `_legacy_mcp_keys`
+    AI_MCP_ENABLED: bool | None = None
+    AI_MCP_RATE_PER_MINUTE: int | None = None
+    AI_TOOL_DOMAINS: list[str] | None = None
+    AI_WEB_BASE_URL: str | None = None
+    AI_CONFIRM_TOKEN_EXPIRE_SECONDS: int | None = None
+    AI_CONFIRM_REDIS_PREFIX: str | None = None
 
     ##################################################
     # [ Plugin ] open
@@ -779,6 +845,30 @@ class Settings(BaseSettings):
     EMAIL_CAPTCHA_REDIS_PREFIX: str
     EMAIL_CAPTCHA_EXPIRE_SECONDS: int
 
+    @model_validator(mode='after')
+    def _legacy_mcp_keys(self) -> 'Settings':
+        """旧键名接到新键名上（#521）：没设新键、设了旧键 → 用旧键的值。两个都设了以新键为准。
+
+        🔴 不接的话，只在 `.env` 里写了 `AI_MCP_ENABLED=true` 的部署升级后网关静默关掉 ——
+        外部系统一律 404，没有任何报错指向「键名改了」。用到的旧键名记在 `LEGACY_MCP_KEYS_USED`，启动时打一条告警
+        """
+        for new_key, old_key in _LEGACY_MCP_KEYS.items():
+            old_value = getattr(self, old_key)
+            if old_value is None:
+                continue
+            LEGACY_MCP_KEYS_USED.add(old_key)
+            if new_key not in self.model_fields_set:
+                setattr(self, new_key, old_value)
+        return self
+
+    @model_validator(mode='after')
+    def _check_delegation_issuers(self) -> 'Settings':
+        """签发方会进审计的 channel（`mcp:delegated:<iss>`，列宽 64）：超长的话每次调用审计都写不进去，启动时就拒"""
+        for iss in self.MCP_DELEGATION_ISSUERS:
+            if not iss or len(f'{MCP_DELEGATED_CHANNEL_PREFIX}{iss}') > 64:
+                raise ValueError(f'MCP_DELEGATION_ISSUERS 的签发方名称要非空且不超过 50 个字符：{iss!r}')
+        return self
+
     @model_validator(mode='before')
     @classmethod
     def check_env(cls, values: Any) -> Any:
@@ -792,6 +882,21 @@ class Settings(BaseSettings):
             values['GRAFANA_METRICS_ENABLE'] = True
 
         return values
+
+
+#: 新键名 → 旧键名（#521，2.0 删旧的）
+_LEGACY_MCP_KEYS: dict[str, str] = {
+    'MCP_ENABLED': 'AI_MCP_ENABLED',
+    'MCP_RATE_PER_MINUTE': 'AI_MCP_RATE_PER_MINUTE',
+    'MCP_TOOL_DOMAINS': 'AI_TOOL_DOMAINS',
+    'MCP_WEB_BASE_URL': 'AI_WEB_BASE_URL',
+    'MCP_CONFIRM_TOKEN_EXPIRE_SECONDS': 'AI_CONFIRM_TOKEN_EXPIRE_SECONDS',
+    'MCP_CONFIRM_REDIS_PREFIX': 'AI_CONFIRM_REDIS_PREFIX',
+}
+#: 委托 JWT 调用在审计里的 channel 前缀（后面接签发方）。M2M 凭据的 client_id 不允许冒号，两者撞不上
+MCP_DELEGATED_CHANNEL_PREFIX = 'mcp:delegated:'
+#: 这次启动实际用到了哪些旧键名（MCP 插件的 hooks 里打告警）
+LEGACY_MCP_KEYS_USED: set[str] = set()
 
 
 class ProductionConfigError(RuntimeError):

@@ -187,9 +187,12 @@ error:
     auto_register_disabled: This {source} account is not linked to any user yet. Sign in with your password first, then link it in your profile
     auto_register_role_missing: 'The default role for auto-registered accounts is not configured or not available ({role}). Please contact the administrator'
     binding_unsupported: Binding {source} is not supported yet
+    callback_failed: '{source} sign-in failed. Please try again later, or contact your administrator if it keeps failing'
     email_owner_bound_other: The user with this email is already bound to another {source} account. Sign in with that account, or unbind it in your profile first
     illegal_state_operation: 'Illegal operation: invalid OAuth2 state'
     last_login_unbind_forbidden: This account has no password. Unlinking its last third-party account would lock you out, so set a password first
+    oidc_disabled: Enterprise account sign-in is not configured
+    oidc_failed: Enterprise account sign-in failed. Please try again later, or contact your administrator if it keeps failing
     reauth_mismatch: The {source} account you authorized is not the one linked to you; verification failed
     reauth_not_bound: No {source} account is linked to you, so it cannot be used to verify your identity
     reauth_not_needed: This account already has a password. Change it by entering the current password
@@ -214,6 +217,8 @@ error:
     request_failed: Request failed
     scope_denied: This application is not authorized to call this API ({scope})
     scope_unknown: 'These APIs do not exist: {scopes}'
+    scope_required: 'Select at least one API when the open API is enabled'
+    needs_open_perm: 'Permission {perm} is required: this touches the open API (AK/SK)'
     secret_key_invalid: OPEN_SECRET_KEY is not a valid hex key (32 bytes / 64 hex characters)
     secret_key_missing: OPEN_SECRET_KEY is not configured, the Secret Key cannot be stored safely. Generate one with python -c "import os;print(os.urandom(32).hex())", put it in .env and restart
     sign_mismatch: Signature mismatch, compare line by line against the returned string_to_sign
@@ -682,6 +687,7 @@ workflow:
     retry_not_allowed: Only a failed or timed-out pre-review can be retried
     model_timeout: The model took too long to answer, so this pre-review was discarded
     attachment_timeout: Reading the attachments took too long, so this pre-review was discarded
+    engine_unavailable: The external review engine is not set up (credential, MCP gateway or open platform missing), so this pre-review could not run
 storage:
   builtin_name: Local storage (built-in)
   probe_ok: 'Connection OK: write, read back and delete all succeeded'
